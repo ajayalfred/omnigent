@@ -894,7 +894,7 @@ function LaneCell({
       ref={setNodeRef}
       aria-label={stage.name}
       className={cn(
-        "relative flex min-h-12 min-w-0 flex-col gap-2 rounded-xl border border-transparent p-0.5 transition-colors",
+        "relative flex min-h-12 min-w-0 flex-col gap-3 rounded-xl border border-transparent p-0.5 transition-colors",
         LANE_DIVIDER_CLASS,
         tickets.length === 0 && "border-dashed border-muted-foreground/25",
         dragging && "border-dashed border-muted-foreground/50",
@@ -1160,7 +1160,7 @@ function TicketColumn({
       </h2>
       {!phone && <div aria-hidden className="my-1.5 shrink-0" />}
       <div
-        className="-mx-2 flex min-h-0 flex-1 flex-col gap-2 overflow-x-hidden overflow-y-auto px-2 pt-0.5 pb-2"
+        className="-mx-2 flex min-h-0 flex-1 flex-col gap-3 overflow-x-hidden overflow-y-auto px-2 pt-0.5 pb-2"
         style={{ paddingBottom: overlayClearance }}
       >
         {projectId && filteredTickets === undefined && query.isPending ? (
@@ -1312,7 +1312,7 @@ function TicketCardContent({
                 data-testid="needs-you"
                 aria-label="Needs your input"
                 title="Needs your input"
-                className="grid size-[22px] shrink-0 place-items-center rounded-full border-transparent bg-brand-accent p-0 text-white [&>svg]:size-[15px]!"
+                className="grid size-6 shrink-0 place-items-center rounded-full border-transparent bg-brand-accent p-0 text-white [&>svg]:size-[15px]!"
               >
                 <HandIcon aria-hidden className="ticket-input-hand size-[15px] text-white" />
               </Badge>
