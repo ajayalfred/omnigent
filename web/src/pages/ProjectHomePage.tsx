@@ -62,7 +62,7 @@ import {
 } from "@/projectHome/projectHomeFile";
 import { ProjectHeaderHost } from "@/projectHome/ProjectHeaderPortal";
 import { ProjectSidebar } from "@/projectHome/ProjectSidebar";
-import { ProjectBoardActions, ProjectViewTools } from "@/projectHome/ProjectBoardActions";
+import { ProjectBoardActions } from "@/projectHome/ProjectBoardActions";
 import { ProjectHomeTabs, ProjectSummary } from "@/projectHome/ProjectSummary";
 import {
   TicketBoardRequesterFilter,
@@ -380,7 +380,6 @@ function ProjectHomeMain({
       <ProjectTransferBanner projectId={projectId} onReview={() => showTab("rules")} />
     ) : null;
   // Phones keep these tools in the top bar.
-  const viewTools = isMobile ? undefined : <ProjectViewTools projectName={projectName} />;
   // Phones hold the project's actions in a labelled row of their own, above the tabs.
   const isPhone = useIsPhoneViewport();
   const phoneActions =
@@ -415,8 +414,8 @@ function ProjectHomeMain({
           <ProjectHomeTabs
             rulesBadge={rulesBadge}
             view="home"
+            className="border-t border-t-border/70 border-b-0 py-0"
             onChange={showTab}
-            end={viewTools}
             showHome
           />
           {transferBanner}
@@ -447,8 +446,8 @@ function ProjectHomeMain({
           <ProjectHomeTabs
             rulesBadge={rulesBadge}
             view={view}
+            className="border-t border-t-border/70 border-b-0 py-0"
             onChange={showTab}
-            end={viewTools}
             showHome={hasHome}
           />
           {transferBanner}
@@ -483,14 +482,21 @@ function ProjectHomeMain({
         {tickets && !ticketFillsPage && (
           <ProjectHomeTabs
             view="board"
+            className="mb-0 border-t border-t-border/70 py-2.5"
             onChange={showTab}
             rulesBadge={rulesBadge}
-            end={viewTools}
+            end={
+              <>
+                <ProjectEditStagesButton projectName={projectName} />
+                {!searching && (
+                  <BoardGroupMenu grouping={boardGrouping} onChange={setBoardGrouping} />
+                )}
+              </>
+            }
             showHome={hasHome}
             trailing={
               <div className="flex items-center gap-2 max-sm:w-full max-sm:flex-col max-sm:items-stretch">
                 {ticketSearch && <TicketSearchBox value={searchQuery} onChange={setSearchQuery} />}
-                <ProjectEditStagesButton projectName={projectName} />
                 {/* The chips don't narrow search results, so they hide while it shows. */}
                 {!searching && (
                   <TicketBoardRequesterFilter
@@ -514,9 +520,6 @@ function ProjectHomeMain({
                     onShowAll={() => setBoardFilter(null)}
                     compact
                   />
-                )}
-                {!searching && (
-                  <BoardGroupMenu grouping={boardGrouping} onChange={setBoardGrouping} />
                 )}
               </div>
             }

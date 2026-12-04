@@ -97,6 +97,7 @@ export function projectTicketSourcePreset(source: TriggerSource, projectName: st
 
 interface ProjectTicketSourcesProps {
   inline?: boolean;
+  iconOnly?: boolean;
   projectId: string | null;
   projectName: string;
 }
@@ -123,6 +124,7 @@ function ProjectSourcesControl({
   projectId,
   projectName,
   inline = false,
+  iconOnly = false,
 }: ProjectTicketSourcesProps) {
   const info = useServerInfo();
   const rebasePath = useRebasePath();
@@ -182,6 +184,7 @@ function ProjectSourcesControl({
   }, [open, showPicker]);
 
   const Content = inline ? ProjectSidebarContent : PopoverContent;
+  const compactRows = inline || iconOnly;
   return (
     <section
       aria-label="Project sources"
@@ -191,7 +194,7 @@ function ProjectSourcesControl({
         open={open}
         onOpenChange={(nextOpen) => {
           setOpen(nextOpen);
-          if (nextOpen) setView("sources");
+          if (nextOpen) setView(iconOnly ? "add" : "sources");
         }}
       >
         {!inline && (
@@ -199,12 +202,18 @@ function ProjectSourcesControl({
             <Button
               ref={triggerRef}
               variant="outline"
-              size="sm"
-              aria-label={triggerLabel}
-              title={triggerLabel}
-              className="h-8 gap-2 max-md:min-h-10"
+              size={iconOnly ? "default" : "sm"}
+              aria-label={iconOnly ? "Connections" : triggerLabel}
+              title={
+                iconOnly
+                  ? `Source connections${linkedCount ? `: ${linkedCount} linked` : ""}`
+                  : triggerLabel
+              }
+              className={iconOnly ? "max-md:h-10" : "h-8 gap-2 max-md:min-h-10"}
             >
-              {loading ? (
+              {iconOnly ? (
+                <PlugIcon aria-hidden className="size-4" />
+              ) : loading ? (
                 <Spinner aria-label="Loading source automations" className="size-4" />
               ) : providers.length ? (
                 <span aria-hidden className="flex items-center gap-1">
@@ -216,21 +225,40 @@ function ProjectSourcesControl({
               ) : (
                 <PlugIcon aria-hidden className="size-4 text-muted-foreground" />
               )}
-              <span className="@max-[76rem]/topbar:hidden">
-                {linkedCount || loading || loadError ? "Sources" : "Connect source"}
-              </span>
-              {linkedCount > 0 && (
-                <span className="rounded bg-muted px-1.5 text-xs leading-5 tabular-nums">
-                  {linkedCount}
-                </span>
+              {iconOnly ? (
+                <>
+                  <span>Connections</span>
+                  {linkedCount > 0 && (
+                    <span className="rounded bg-muted px-1.5 text-xs leading-5 tabular-nums">
+                      {linkedCount}
+                    </span>
+                  )}
+                </>
+              ) : (
+                <>
+                  <span className="@max-[76rem]/topbar:hidden">
+                    {linkedCount || loading || loadError ? "Sources" : "Connect source"}
+                  </span>
+                  {linkedCount > 0 && (
+                    <span className="rounded bg-muted px-1.5 text-xs leading-5 tabular-nums">
+                      {linkedCount}
+                    </span>
+                  )}
+                </>
               )}
               {(loadError || failedCount > 0) && (
-                <TriangleAlertIcon aria-hidden className="size-3.5 text-status-yellow" />
+                <TriangleAlertIcon
+                  aria-hidden
+                  className={
+                    iconOnly
+                      ? "absolute -top-0.5 -right-0.5 size-2.5 text-status-yellow"
+                      : "size-3.5 text-status-yellow"
+                  }
+                />
               )}
-              {/* Phones drop the chevron so every header action fits on screen. */}
               <ChevronDownIcon
                 aria-hidden
-                className="size-3.5 text-muted-foreground max-md:hidden"
+                className={cn("size-3.5 text-muted-foreground", !iconOnly && "max-md:hidden")}
               />
             </Button>
           </PopoverTrigger>
@@ -275,9 +303,11 @@ function ProjectSourcesControl({
             </ProjectPanelToolbar>
           )}
           {!inline && (
-            <div className="shrink-0 border-b border-border/60 px-4 py-3.5">
+            <div
+              className={iconOnly ? "sr-only" : "shrink-0 border-b border-border/60 px-4 py-3.5"}
+            >
               <div className="flex items-center gap-2">
-                {showBack && (
+                {showBack && !iconOnly && (
                   <Button
                     variant="ghost"
                     size="icon-xs"
@@ -311,7 +341,11 @@ function ProjectSourcesControl({
           )}
           <div
             className={
-              inline ? PROJECT_PANEL_LIST : "min-h-0 overflow-y-auto overscroll-contain p-2"
+              inline
+                ? PROJECT_PANEL_LIST
+                : iconOnly
+                  ? `${PROJECT_PANEL_LIST} min-h-0 overflow-y-auto overscroll-contain`
+                  : "min-h-0 overflow-y-auto overscroll-contain p-2"
             }
           >
             {!showPicker && bridge && (
@@ -319,8 +353,8 @@ function ProjectSourcesControl({
                 asChild
                 className={cn(
                   "w-full items-start gap-3 rounded-lg p-2.5 text-left",
-                  inline && PROJECT_PANEL_ROW,
-                  inline && "rounded-none",
+                  compactRows && PROJECT_PANEL_ROW,
+                  compactRows && "rounded-none",
                 )}
               >
                 <button
@@ -362,7 +396,7 @@ function ProjectSourcesControl({
             {!showPicker && sources.length > 0 && (
               <ul
                 aria-label="Source automations"
-                className={inline ? PROJECT_PANEL_LIST : "space-y-1"}
+                className={compactRows ? PROJECT_PANEL_LIST : "space-y-1"}
               >
                 {sources.map(({ task, source: provider, scope, filter }) => (
                   <li key={task.id}>
@@ -370,8 +404,8 @@ function ProjectSourcesControl({
                       asChild
                       className={cn(
                         "group/source items-start gap-3 rounded-lg p-2.5",
-                        inline && PROJECT_PANEL_ROW,
-                        inline && "rounded-none",
+                        compactRows && PROJECT_PANEL_ROW,
+                        compactRows && "rounded-none",
                       )}
                     >
                       <Link
@@ -459,8 +493,8 @@ function ProjectSourcesControl({
                     asChild
                     className={cn(
                       "w-full gap-3 rounded-lg p-2.5 text-left whitespace-normal",
-                      inline && PROJECT_PANEL_ROW,
-                      inline && "rounded-none",
+                      compactRows && PROJECT_PANEL_ROW,
+                      compactRows && "rounded-none",
                     )}
                   >
                     <button
@@ -489,21 +523,28 @@ function ProjectSourcesControl({
                           id={`${descriptionId}-${id}`}
                           className={cn(
                             "mt-0.5 block leading-5 text-muted-foreground wrap-anywhere",
-                            inline ? "text-xs" : "text-sm",
+                            compactRows ? "text-xs" : "text-sm",
                           )}
                         >
                           {description}
                         </span>
                       </span>
-                      <ChevronRightIcon
+                      <PlusIcon
                         aria-hidden
-                        className="size-3.5 shrink-0 text-muted-foreground"
+                        className="size-3.5 shrink-0 self-center text-muted-foreground"
                       />
                     </button>
                   </MenuItem>
                 );
               })}
           </div>
+          {iconOnly && showPicker && linkedCount > 0 && (
+            <div className="border-t border-border/60 p-3">
+              <Button variant="outline" className="w-full" onClick={() => setView("sources")}>
+                View connections ({linkedCount})
+              </Button>
+            </div>
+          )}
           {!inline && !showPicker && (
             <div className="shrink-0 border-t border-border/60 bg-muted/20 p-3">
               <Button
