@@ -45,11 +45,7 @@ export function TicketAgentIcons({
   const orbs = ticketAgentOrbs(ticket.agents ?? []);
   if (!orbs.size) return null;
   return (
-    <div
-      role="group"
-      aria-label="Ticket agents"
-      className={cn("z-10 flex gap-1", className)}
-    >
+    <div role="group" aria-label="Ticket agents" className={cn("z-10 flex gap-1", className)}>
       {[...orbs].map(([key, orb]) =>
         "persona" in orb ? (
           <span

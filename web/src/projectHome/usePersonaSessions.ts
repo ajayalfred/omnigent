@@ -55,10 +55,7 @@ export function useSharedProjectPersonaRows(
     refetchInterval: 30_000,
   }).data;
   return useMemo(
-    () =>
-      rows?.filter((row) =>
-        isSharedProjectPersona(row, project.id, viewerId, mainSessionIds),
-      ),
+    () => rows?.filter((row) => isSharedProjectPersona(row, project.id, viewerId, mainSessionIds)),
     [rows, project.id, viewerId, mainSessionIds],
   );
 }

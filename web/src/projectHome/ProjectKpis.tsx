@@ -85,9 +85,7 @@ export function ProjectKpiTiles({
       data-testid={identityId ? "role-kpi-slot" : "project-kpi-slot"}
     >
       <div className="flex items-center gap-2">
-        <h2 className="min-w-0 flex-1 text-[length:calc(var(--text-ui)+2px)] font-bold">
-          {title}
-        </h2>
+        <h2 className="min-w-0 flex-1 text-[length:calc(var(--text-ui)+2px)] font-bold">{title}</h2>
         {kpis.data?.can_edit && (
           <Button variant="ghost" size="sm" onClick={() => setEditing(true)}>
             <PencilIcon aria-hidden />

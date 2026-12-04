@@ -36,7 +36,12 @@ def _proposal(mode: str, text: str, section: str | None = None) -> MandatePropos
     draft = MandateProposal(id="p", text=text, created_at=0, mode=mode, section=section)
     target = proposal_target(MANDATE, draft)
     return MandateProposal(
-        id="p", text=text, created_at=0, mode=mode, section=section, base_hash=text_hash(target or "")
+        id="p",
+        text=text,
+        created_at=0,
+        mode=mode,
+        section=section,
+        base_hash=text_hash(target or ""),
     )
 
 
@@ -51,7 +56,9 @@ def test_a_section_runs_to_the_next_heading_at_its_level_and_skips_fenced_headin
 
 
 def test_replacing_and_deleting_a_section_keep_the_rest() -> None:
-    replaced = apply_proposal(MANDATE, _proposal("replace_section", "## Stages\n\n- Done", "Stages"))
+    replaced = apply_proposal(
+        MANDATE, _proposal("replace_section", "## Stages\n\n- Done", "Stages")
+    )
     assert "## Stages\n\n- Done\n\n## Git" in replaced
     assert "Verified details" not in replaced and replaced.startswith("# Mandate")
     deleted = apply_proposal(MANDATE, _proposal("replace_section", "", "Git"))

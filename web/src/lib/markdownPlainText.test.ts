@@ -12,7 +12,9 @@ describe("markdownPlainText", () => {
 
   it("flattens headings, quotes, lists and fenced code onto one line", () => {
     expect(
-      markdownPlainText("## Status\n> quoted\n- first\n- [x] done\n1. second\n```ts\nconst a = 1;\n```"),
+      markdownPlainText(
+        "## Status\n> quoted\n- first\n- [x] done\n1. second\n```ts\nconst a = 1;\n```",
+      ),
     ).toBe("Status quoted first done second const a = 1;");
   });
 

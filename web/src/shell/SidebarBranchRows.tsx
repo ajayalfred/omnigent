@@ -91,7 +91,11 @@ export function SidebarBranchRows({
           <span aria-hidden="true" className={SIDEBAR_FAMILY_LINE} />
           <button
             type="button"
-            className={cn(SIDEBAR_ROW, SIDEBAR_HOVER_HIGHLIGHT, "w-full text-left text-muted-foreground")}
+            className={cn(
+              SIDEBAR_ROW,
+              SIDEBAR_HOVER_HIGHLIGHT,
+              "w-full text-left text-muted-foreground",
+            )}
             data-testid="sidebar-branch-more"
             onClick={() => setExpanded(true)}
           >

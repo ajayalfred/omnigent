@@ -247,7 +247,8 @@ export function isSharedProjectPersona(
     projectId !== null &&
     conversation.project_id === projectId &&
     !isOwnedByViewer(conversation, viewerId) &&
-    (mainSessionIds.has(conversation.id) || Boolean(conversation.labels?.[PROJECT_IDENTITY_LABEL_KEY]))
+    (mainSessionIds.has(conversation.id) ||
+      Boolean(conversation.labels?.[PROJECT_IDENTITY_LABEL_KEY]))
   );
 }
 

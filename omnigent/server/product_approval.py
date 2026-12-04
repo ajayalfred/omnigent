@@ -118,7 +118,7 @@ def human_request_routing(
 
 
 def is_plain_ask(
-    project: Any, labels: list[dict[str, Any]] | None, requested_by: str | None
+    _project: Any, labels: list[dict[str, Any]] | None, requested_by: str | None
 ) -> bool:
     """Whether a ``needs-human`` ask is a plain question rather than a sign-off.
 

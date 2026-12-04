@@ -969,12 +969,22 @@ def test_a_databricks_app_calls_back_on_its_own_url(monkeypatch) -> None:
     assert SlackAutomationConfig.from_env().relay_url == "https://relay.example.com"
 
 
-def test_the_app_falls_back_to_the_hack_automation_url_unless_one_is_set(monkeypatch) -> None:
-    from omnigent.server.slack_provisioning import HACK_DEFAULT_AUTOMATION_API_URL
+def test_the_app_defaults_to_the_configured_workspace_automation_url(monkeypatch) -> None:
+    monkeypatch.setenv("OMNIGENT_DATABRICKS_ALLOWED_HOST_SUFFIXES", ".example.com")
+    monkeypatch.setenv("DATABRICKS_HOST", "https://workspace.example.com")
 
     monkeypatch.delenv("OMNIGENT_SLACK_AUTOMATION_API_URL", raising=False)
-    assert SlackAutomationConfig.from_env().api_url == HACK_DEFAULT_AUTOMATION_API_URL
+    assert (
+        SlackAutomationConfig.from_env().api_url
+        == "https://workspace.example.com/api/2.0/omnigent"
+    )
     monkeypatch.setenv("OMNIGENT_SLACK_AUTOMATION_API_URL", " ")  # a blank deploy flag
-    assert SlackAutomationConfig.from_env().api_url == HACK_DEFAULT_AUTOMATION_API_URL
+    assert (
+        SlackAutomationConfig.from_env().api_url
+        == "https://workspace.example.com/api/2.0/omnigent"
+    )
     monkeypatch.setenv("OMNIGENT_SLACK_AUTOMATION_API_URL", API)
     assert SlackAutomationConfig.from_env().api_url == API
+    monkeypatch.delenv("OMNIGENT_SLACK_AUTOMATION_API_URL")
+    monkeypatch.delenv("DATABRICKS_HOST")
+    assert SlackAutomationConfig.from_env().api_url == ""

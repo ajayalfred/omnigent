@@ -17,7 +17,7 @@ _FENCE = re.compile(r"^[ \t]{0,3}(```|~~~)")
 
 
 def normalize_title(title: str) -> str:
-    """Return the comparable form of a heading title, e.g. ``"  How  Work flows"`` -> ``"how work flows"``."""
+    """Normalize heading whitespace and case for comparison."""
     return " ".join(title.split()).casefold()
 
 
@@ -101,7 +101,9 @@ def apply_proposal(mandate: str | None, proposal: MandateProposal) -> str:
     if proposal.mode == "replace_section":
         spans = section_spans(current, proposal.section or "")
         if len(spans) != 1:
-            raise ValueError(f"expected one section titled {proposal.section!r}, found {len(spans)}")
+            raise ValueError(
+                f"expected one section titled {proposal.section!r}, found {len(spans)}"
+            )
         start, end = spans[0]
         return _join(current[:start], proposal.text, current[end:])
     return _join(current, proposal.text)

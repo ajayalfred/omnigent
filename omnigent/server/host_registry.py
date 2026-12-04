@@ -977,7 +977,7 @@ class HostRegistry:
         return list(reported) if reported is not None else None
 
     def starts_at_boot(self, host_id: str) -> bool | None:
-        """Whether *host_id* last reported a service that starts it at boot; ``None`` if unknown."""
+        """Whether the host reported a service that starts at boot; ``None`` if unknown."""
         with self._lock:
             return self._starts_at_boot.get(_canonical_host_id(host_id))
 

@@ -21,9 +21,7 @@ describe("persona avatars", () => {
 
   it("marks only Orchestrator and identity sessions as personas in the sidebar", () => {
     const orchestrators = new Set(["main"]);
-    expect(sidebarPersonaName({ id: "main", title: "Orchestrator" }, orchestrators)).toBe(
-      "Lead",
-    );
+    expect(sidebarPersonaName({ id: "main", title: "Orchestrator" }, orchestrators)).toBe("Lead");
     const persona = { id: "s1", title: "PM", labels: { "omnigent.project_identity_id": "pm" } };
     expect(sidebarPersonaName(persona, orchestrators)).toBe("PM");
     expect(sidebarPersonaName({ id: "w1", title: "Worker", labels: {} }, orchestrators)).toBeNull();
