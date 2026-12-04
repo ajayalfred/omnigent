@@ -1,4 +1,5 @@
 import { TooltipProvider } from "@/components/ui/tooltip";
+import type { ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import {
@@ -91,7 +92,16 @@ vi.mock(import("@/projectHome/projectHomeFile"), async (importOriginal) => ({
     mocks.hasHome
       ? { status: "loading" as const, file: null }
       : { status: "none" as const, file: null },
-  ProjectHomePageView: () => <p>Home body</p>,
+  ProjectHomePageView: ({
+    renderToolbar,
+  }: {
+    renderToolbar: (controls: ReactNode) => ReactNode;
+  }) => (
+    <>
+      {renderToolbar(null)}
+      <p>Home body</p>
+    </>
+  ),
 }));
 vi.mock("@/projectHome/ProjectTicketPanel", () => ({
   ProjectTicketPanel: ({
