@@ -93,7 +93,7 @@ function RulesSection({
   return (
     <section aria-label={title} data-testid={testId}>
       <SummarySectionHeader title={title} actions={action} />
-      <div className="max-w-[48rem] space-y-3">{children}</div>
+      <div className="space-y-3">{children}</div>
     </section>
   );
 }
@@ -371,7 +371,7 @@ export function ProjectRules({ projectName }: { projectName: string }) {
   if (projects.isLoading) return <Spinner aria-label="Loading project" />;
   if (projectId === null)
     return (
-      <div className="mx-auto w-full max-w-5xl px-1 pt-3">
+      <div className="mx-auto w-full max-w-6xl px-1 pt-3">
         <TicketLoadError error={projects.error ?? new Error("Project not found.")} />
       </div>
     );
@@ -385,7 +385,7 @@ export function ProjectRules({ projectName }: { projectName: string }) {
   );
   return (
     <div
-      className="@container/rules mx-auto flex min-h-0 w-full max-w-5xl flex-1 flex-col overflow-hidden px-1 pt-6 max-sm:px-4"
+      className="@container/rules mx-auto flex min-h-0 w-full max-w-6xl flex-1 flex-col overflow-hidden px-1 pt-6 max-sm:px-4"
       data-testid="project-rules"
     >
       <SectionNavLayout
