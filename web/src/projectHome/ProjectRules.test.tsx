@@ -120,11 +120,11 @@ describe("ProjectRules", () => {
       "Mandate",
       "Stages",
       "Who approves what",
-      "People",
+      "Ownership & access",
       "Advanced",
     ]);
     expect(screen.getByTestId("approvers-section")).toBeTruthy();
-    fireEvent.click(screen.getByRole("link", { name: "People" }));
+    fireEvent.click(screen.getByRole("link", { name: "Ownership & access" }));
     expect(screen.getByTestId("sharing-section")).toBeTruthy();
 
     fireEvent.click(screen.getByRole("link", { name: "Advanced" }));
