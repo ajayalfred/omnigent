@@ -162,14 +162,14 @@ function kpis(overrides: Partial<kpisApi.ProjectKpis> = {}): kpisApi.ProjectKpis
 }
 
 const clients: QueryClient[] = [];
-function renderSummary() {
+function renderSummary(section = "status") {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
   clients.push(client);
   render(<ProjectSummary projectName="Shipping" />, {
     wrapper: ({ children }) => (
-      <MemoryRouter>
+      <MemoryRouter initialEntries={[`/?tab=summary&section=${section}`]}>
         <QueryClientProvider client={client}>{children}</QueryClientProvider>
       </MemoryRouter>
     ),
@@ -234,11 +234,10 @@ describe("ProjectSummary", () => {
     expect(screen.queryByText("Waiting for Omnigent to come back…")).toBeNull();
   });
 
-  it("marks a metric without a source as not tracked, not zero", async () => {
+  it("shows a dash for a metric without a source instead of zero", async () => {
     renderSummary();
     const headline = await screen.findByRole("region", { name: "Headline numbers" });
-    expect(await within(headline).findByText("Not tracked on this server")).toBeTruthy();
-    expect(within(headline).getByText("—")).toBeTruthy();
+    expect(await within(headline).findByText("—")).toBeTruthy();
   });
 
   it("shows changes landed only once the project has landed a commit", async () => {
@@ -261,13 +260,13 @@ describe("ProjectSummary", () => {
         name: "Changes landed: 7. Show the items behind it",
       }),
     ).toBeTruthy();
-    expect(within(landed).getByText("No finished ticket links a pull request")).toBeTruthy();
+    expect(within(landed).queryByText("No finished ticket links a pull request")).toBeNull();
   });
 
   it("offers the owner to add KPIs when none are set", async () => {
-    renderSummary();
+    renderSummary("kpis");
     expect(await screen.findByText(/No KPIs yet. Add 3 or 4/)).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Add KPIs" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Add" })).toBeTruthy();
   });
 
   it("renders one tile per KPI with its 7-day value, today, target and state", async () => {
@@ -308,7 +307,7 @@ describe("ProjectSummary", () => {
         ],
       }),
     );
-    renderSummary();
+    renderSummary("kpis");
     const tiles = await screen.findAllByTestId("project-kpi-tile");
     expect(tiles).toHaveLength(3);
     const [shipped, leadTime, nps] = tiles;
@@ -333,9 +332,8 @@ describe("ProjectSummary", () => {
     const current = kpis({ revision: 3, updated_at: 1, kpis: [kpi({})] });
     vi.mocked(kpisApi.getProjectKpis).mockResolvedValue(current);
     vi.mocked(kpisApi.setProjectKpis).mockResolvedValue({ ...current, revision: 4 });
-    renderSummary();
-    const section = await screen.findByRole("region", { name: "KPIs" });
-    await userEvent.click(await within(section).findByRole("button", { name: "Edit" }));
+    renderSummary("kpis");
+    await userEvent.click(await screen.findByRole("button", { name: "Edit" }));
     const target = await screen.findByLabelText("KPI 1 target");
     await userEvent.clear(target);
     await userEvent.type(target, "8");
@@ -422,7 +420,7 @@ describe("drill-down", () => {
       }),
     );
     vi.mocked(itemsApi.getProjectStatusItems).mockResolvedValue(items);
-    renderSummary();
+    renderSummary("agents");
     await userEvent.click(
       await screen.findByRole("button", {
         name: "Tickets serviced by Owner: show the items behind it",
@@ -482,12 +480,14 @@ describe("drill-down", () => {
       }),
     );
     vi.mocked(itemsApi.getProjectStatusItems).mockResolvedValue(items);
-    renderSummary();
+    renderSummary("agents");
     const agents = await screen.findByRole("region", { name: "Agents" });
     // The owner's own chats spent money, so they count; the member did no agent work.
     expect(await within(agents).findByText("Lead")).toBeTruthy();
     expect(within(agents).getByText("Owner")).toBeTruthy();
     expect(within(agents).queryByText("Member")).toBeNull();
+    await userEvent.click(screen.getByRole("link", { name: "People" }));
+    expect(screen.queryByRole("region", { name: "Agents" })).toBeNull();
     const people = screen.getByRole("region", { name: "People" });
     const names = within(people)
       .getAllByRole("rowheader")
@@ -516,7 +516,7 @@ describe("drill-down", () => {
       kpis({ revision: 1, updated_at: 1, kpis: [kpi({})] }),
     );
     vi.mocked(itemsApi.getProjectStatusItems).mockResolvedValue({ ...items, range: "trend" });
-    renderSummary();
+    renderSummary("kpis");
     await userEvent.click(await screen.findByRole("button", { name: "See the items" }));
     await screen.findByTestId("project-status-items");
     expect(itemsApi.getProjectStatusItems).toHaveBeenCalledWith(

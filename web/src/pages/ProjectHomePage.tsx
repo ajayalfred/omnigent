@@ -37,6 +37,7 @@ import {
   projectHomeView,
   PROJECT_BOARD_TAB,
   PROJECT_TAB_PARAM,
+  PROJECT_SECTION_PARAM,
   isLegacyOrchestratorLink,
   projectHomePath,
   opensTicketPage,
@@ -363,6 +364,7 @@ function ProjectHomeMain({
     const tool = searchParams.get("panel");
     if (tool && tool !== "rules") next.set("panel", tool);
     else next.delete("panel");
+    next.delete(PROJECT_SECTION_PARAM);
     if (nextView === "summary") next.set(PROJECT_TAB_PARAM, PROJECT_SUMMARY_TAB);
     else if (nextView === "rules") next.set(PROJECT_TAB_PARAM, PROJECT_RULES_TAB);
     // A bare link opens the Home page, so the board names itself.
@@ -456,8 +458,7 @@ function ProjectHomeMain({
           />
           {transferBanner}
           <div
-            className="min-h-0 flex-1 overflow-y-auto"
-            style={{ paddingBottom: "calc(2rem + var(--omnigent-inset-bottom))" }}
+            className="flex min-h-0 flex-1 flex-col overflow-hidden"
             data-testid="project-view-scroll"
           >
             {view === "rules" ? (

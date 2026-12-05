@@ -32,6 +32,8 @@ export const TICKET_ASK_PARAM = "ask";
 
 /** The project home's query parameter selecting a view other than the board. */
 export const PROJECT_TAB_PARAM = "tab";
+/** The selected section within Rules or Summary. */
+export const PROJECT_SECTION_PARAM = "section";
 export const PROJECT_SUMMARY_TAB = "summary";
 export const PROJECT_FILES_TAB = "files";
 export const PROJECT_RULES_TAB = "rules";
