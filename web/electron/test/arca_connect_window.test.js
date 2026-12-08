@@ -3,11 +3,16 @@
 const { describe, it } = require("node:test");
 const assert = require("node:assert/strict");
 const { EventEmitter } = require("node:events");
+const vm = require("node:vm");
 const {
   createArcaConnectFlow,
   CONTENT_WIDTH,
+  CONFIRM_CHANNEL,
+  RESIZE_CHANNEL,
+  POPUP_WIDTH,
   MIN_CONTENT_HEIGHT,
   RUNNING_CONTENT_HEIGHT,
+  SUCCESS_CONTENT_HEIGHT,
   MAX_CONTENT_HEIGHT,
 } = require("../src/arca_connect_window");
 const fs = require("node:fs");
@@ -23,11 +28,21 @@ function renderConsole(t, { scrollHeight }) {
     },
   );
   t.after(() => dom.window.close());
-  const page = { document: dom.window.document, events: {}, sizes: [] };
+  const page = {
+    document: dom.window.document,
+    events: {},
+    sizes: [],
+    confirmations: 0,
+    cancellations: 0,
+  };
   // Electron supplies this bridge; no remote process is launched by a renderer test.
   dom.window.arcaConnect = {
-    confirm() {},
-    cancel() {},
+    confirm() {
+      page.confirmations += 1;
+    },
+    cancel() {
+      page.cancellations += 1;
+    },
     resizeToContent: (size) => page.sizes.push(size),
   };
   dom.window.Terminal = class Terminal {
@@ -60,14 +75,14 @@ for (const copy of [
     name: "ordinary connection",
     reason: null,
     title: "Connect your Arca instance?",
-    intro: "This runs the command below over ",
+    intro: "Allow ",
     button: "Connect",
   },
   {
     name: "preview reconnect",
     reason: "preview-reconnect",
     title: "Reconnect Arca for this preview?",
-    intro: "To load this preview, run the command below over ",
+    intro: "To load this preview, allow ",
     button: "Reconnect",
   },
 ]) {
@@ -98,10 +113,148 @@ for (const copy of [
     assert.equal(confirm.textContent, "Connecting…");
     events.Done({ ok: true });
     assert.equal(confirm.hidden, true);
-    assert.equal(document.getElementById("cancel").textContent, "Close");
-    assert.match(document.getElementById("status").textContent, /Connected/);
+    assert.equal(document.getElementById("dismiss-countdown").textContent, "Dismissing in 10s…");
+    assert.equal(
+      document.getElementById("status").textContent,
+      "Your host should appear online shortly.",
+    );
   });
 }
+
+it("applies the selected appearance through supported style tokens only", (t) => {
+  const { document } = renderConsole(t, { scrollHeight: 360 });
+  const { world, flow } = flowHarness();
+  void flow.run(null, "https://example.test");
+  const entrypoint = path.basename(world.windows[0].options.webPreferences.preload);
+  let bridge;
+  let receive;
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, "../src", entrypoint), "utf8"), {
+    document,
+    CSS: { supports: (_property, value) => value !== "invalid" },
+    require(name) {
+      assert.equal(name, "electron");
+      return {
+        contextBridge: {
+          exposeInMainWorld: (_name, value) => {
+            bridge = value;
+          },
+        },
+        ipcRenderer: {
+          on: (_channel, callback) => {
+            receive = callback;
+          },
+        },
+      };
+    },
+  });
+  bridge.onInit(() => {});
+  receive(null, {
+    appearance: {
+      colorScheme: "dark",
+      tokens: {
+        "--brand-accent": "#123456",
+        "--text-ui": "16px",
+        "--text-sm": "15px",
+        "--popover": "invalid",
+        "--background-image": "url(https://example.test/image.png)",
+      },
+    },
+  });
+  const style = document.documentElement.style;
+  assert.equal(style.colorScheme, "dark");
+  assert.equal(style.getPropertyValue("--brand-accent"), "#123456");
+  assert.equal(style.getPropertyValue("--text-ui"), "16px");
+  assert.equal(style.getPropertyValue("--text-sm"), "15px");
+  assert.equal(style.getPropertyValue("--popover"), "");
+  assert.equal(style.getPropertyValue("--background-image"), "");
+});
+
+it("counts down on success and dismisses the popup after ten seconds", (t) => {
+  const page = renderConsole(t, { scrollHeight: 320 });
+  const { document, events } = page;
+  const window = document.defaultView;
+  let elapsed = 0;
+  let tick;
+  let cleared = false;
+  window.Date.now = () => elapsed;
+  window.setInterval = (callback) => {
+    tick = callback;
+    return 1;
+  };
+  window.clearInterval = () => {
+    cleared = true;
+  };
+  events.Done({ ok: true });
+  const countdown = document.getElementById("dismiss-countdown");
+  assert.equal(countdown.textContent, "Dismissing in 10s…");
+  elapsed = 1000;
+  tick();
+  assert.equal(countdown.textContent, "Dismissing in 9s…");
+  assert.equal(page.cancellations, 0);
+  elapsed = 10000;
+  tick();
+  assert.equal(page.cancellations, 1);
+  assert.equal(cleared, true);
+  events.Done({ ok: true });
+  cleared = false;
+  countdown.click();
+  assert.equal(page.cancellations, 2);
+  assert.equal(cleared, true);
+});
+
+it("retries from the error button and restores cancellation while connecting", (t) => {
+  const page = renderConsole(t, { scrollHeight: 320 });
+  const { document, events } = page;
+  const button = document.getElementById("cancel");
+  events.Started({ login: false, command: "runner connect" });
+  events.Done({ ok: false, error: "Connection timed out." });
+  assert.equal(button.textContent.trim(), "Retry");
+  assert.ok(button.querySelector("svg"));
+  button.click();
+  assert.equal(page.confirmations, 1);
+  assert.equal(page.cancellations, 0);
+  events.Started({ login: false, command: "runner connect" });
+  assert.equal(document.body.dataset.result, undefined);
+  assert.equal(button.textContent, "Cancel connection");
+  button.click();
+  assert.equal(page.cancellations, 1);
+});
+
+it("preserves literal arguments and whitespace when coloring command updates", (t) => {
+  const { document, events } = renderConsole(t, { scrollHeight: 360 });
+  const command = document.getElementById("command");
+  const serverUrl = "https://example.test/<b>server</b>";
+  const connectCommand =
+    "runner connect  --server 'https://example.test/a?x=1&y=2'\t--label 'a quoted value' && { printf '<b>literal</b>' ; }\n";
+  events.Init({ serverUrl, command: connectCommand });
+  assert.equal(command.textContent, connectCommand);
+  assert.equal(document.getElementById("server").textContent, serverUrl);
+  assert.equal(document.querySelector("b"), null);
+  assert.equal(command.querySelector(".command-name").textContent, "runner");
+  assert.deepEqual(
+    Array.from(command.querySelectorAll(".command-flag"), (span) => span.textContent),
+    ["--server", "--label"],
+  );
+  assert.equal(
+    command.querySelector(".command-url").textContent,
+    "'https://example.test/a?x=1&y=2'",
+  );
+  assert.ok(
+    Array.from(command.querySelectorAll(".command-muted")).some(
+      (span) => span.textContent === "'<b>literal</b>'",
+    ),
+  );
+
+  const loginCommand = 'runner login --server "https://example.test/"';
+  events.Started({ login: true, command: loginCommand });
+  assert.equal(command.textContent, loginCommand);
+  assert.equal(command.querySelector(".command-url").textContent, '"https://example.test/"');
+  assert.equal(command.querySelector(".command-muted"), null);
+
+  const incompleteCommand = "runner connect --label 'unfinished";
+  events.Started({ login: false, command: incompleteCommand });
+  assert.equal(command.textContent, incompleteCommand);
+});
 
 /** A fake Electron world: BrowserWindow + ipcMain + a controllable connect. */
 function flowHarness() {
@@ -243,8 +396,9 @@ describe("arca connect console flow", () => {
     await Promise.resolve();
     assert.equal(world.connects[1].serverUrl, url);
     world.connects[1].finish({ ok: false, authError: true, error: "still rejected" });
+    await Promise.resolve();
+    win.close();
     assert.equal((await result).error, "still rejected");
-    world.sendFrom(win, "arca-connect:confirm");
     assert.equal(world.logins.length, 1);
   });
 
@@ -256,6 +410,8 @@ describe("arca connect console flow", () => {
     world.connects[0].finish({ ok: false, authError: true });
     await Promise.resolve();
     world.logins[0].finish({ ok: false, authError: true, error: "sign-in timed out" });
+    await Promise.resolve();
+    win.close();
     assert.equal((await result).error, "sign-in timed out");
     assert.equal(world.connects.length, 1);
     const done = win.webContents.sent.filter(([channel]) => channel === "arca-connect:done");
@@ -288,7 +444,7 @@ describe("arca connect console flow", () => {
     world.sendFrom(win, "arca-connect:confirm");
     assert.equal(world.connects.length, 1);
     world.sendFrom(win, "arca-connect:resize", { height: 420, phase: "running" });
-    assert.deepEqual(win.contentSize, [CONTENT_WIDTH, RUNNING_CONTENT_HEIGHT]);
+    assert.deepEqual(win.contentSize, [POPUP_WIDTH, 420]);
     world.connects[0].onOutput("booting…\n");
     assert.ok(
       win.webContents.sent.some(([c, p]) => c === "arca-connect:output" && p === "booting…\n"),
@@ -298,6 +454,8 @@ describe("arca connect console flow", () => {
     assert.deepEqual(await resultPromise, { ok: true, shownInConsole: true });
     const done = win.webContents.sent.find(([c]) => c === "arca-connect:done");
     assert.deepEqual(done[1], { ok: true, error: null });
+    world.sendFrom(win, RESIZE_CHANNEL, { height: SUCCESS_CONTENT_HEIGHT });
+    assert.deepEqual(win.contentSize, [POPUP_WIDTH, SUCCESS_CONTENT_HEIGHT]);
     assert.equal(win.destroyed, false); // stays open so the output is readable
   });
 
@@ -332,13 +490,17 @@ describe("arca connect console flow", () => {
 
     world.sendFrom(win, "arca-connect:resize", { height: 100, phase: "running" });
     assert.deepEqual(win.contentSize, [CONTENT_WIDTH, MIN_CONTENT_HEIGHT]);
+    world.sendFrom(win, RESIZE_CHANNEL, { height: 5000 });
+    assert.deepEqual(win.contentSize, [CONTENT_WIDTH, MAX_CONTENT_HEIGHT]);
     world.sendFrom(win, "arca-connect:confirm");
+    world.sendFrom(win, RESIZE_CHANNEL, { height: 100 });
+    assert.deepEqual(win.contentSize, [POPUP_WIDTH, RUNNING_CONTENT_HEIGHT]);
     world.sendFrom(win, "arca-connect:resize", { height: 412, phase: "asking" });
-    assert.deepEqual(win.contentSize, [CONTENT_WIDTH, RUNNING_CONTENT_HEIGHT]);
+    assert.deepEqual(win.contentSize, [POPUP_WIDTH, 412]);
     world.sendFrom(win, "arca-connect:resize", { height: 5000, phase: "asking" });
-    assert.deepEqual(win.contentSize, [CONTENT_WIDTH, MAX_CONTENT_HEIGHT]);
+    assert.deepEqual(win.contentSize, [POPUP_WIDTH, 520]);
     world.ipc.emit("arca-connect:resize", { sender: { id: 9999 } }, { height: 333 });
-    assert.deepEqual(win.contentSize, [CONTENT_WIDTH, MAX_CONTENT_HEIGHT]);
+    assert.deepEqual(win.contentSize, [POPUP_WIDTH, 520]);
   });
 
   it("Close still works after the run finished (routing outlives the result)", async () => {
@@ -377,9 +539,38 @@ describe("arca connect console flow", () => {
     const resultPromise = flow.run(null, "https://srv.example.com");
     world.sendFrom(world.windows[0], "arca-connect:confirm");
     world.connects[0].finish({ ok: false, error: "Couldn't reach the Arca instance." });
+    await Promise.resolve();
+    world.windows[0].close();
     const result = await resultPromise;
     assert.equal(result.ok, false);
     assert.equal(result.shownInConsole, true);
+  });
+
+  it("retries a failed connection in the same console and shares its final outcome", async () => {
+    const { world, flow } = flowHarness();
+    const serverUrl = "https://example.test";
+    const result = flow.run(null, serverUrl);
+    const win = world.windows[0];
+    world.sendFrom(win, CONFIRM_CHANNEL);
+    world.connects[0].finish({ ok: false, error: "Connection timed out." });
+    await Promise.resolve();
+    const reattached = flow.run(null, serverUrl);
+    world.ipc.emit(CONFIRM_CHANNEL, { sender: { id: 9999 } });
+    assert.equal(world.connects.length, 1);
+    world.sendFrom(win, CONFIRM_CHANNEL);
+    world.sendFrom(win, CONFIRM_CHANNEL);
+    assert.equal(world.connects.length, 2);
+    assert.equal(world.windows.length, 1);
+    assert.equal(world.connects[1].serverUrl, serverUrl);
+    assert.deepEqual(win.webContents.sent.at(-1)[1], {
+      login: false,
+      command: world.windows[0].webContents.sent[0][1].command,
+    });
+    win.close();
+    assert.equal(world.connects[1].canceled, true);
+    world.connects[1].finish({ ok: true });
+    assert.equal((await result).canceled, true);
+    assert.equal((await reattached).canceled, true);
   });
 
   it("kills the command when the console is closed mid-run", async () => {

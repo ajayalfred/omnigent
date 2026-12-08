@@ -20,18 +20,22 @@
 const CONFIRM_CHANNEL = "arca-connect:confirm";
 const CANCEL_CHANNEL = "arca-connect:cancel";
 const RESIZE_CHANNEL = "arca-connect:resize";
-const CONTENT_WIDTH = 720;
+const CONTENT_WIDTH = 560;
+const POPUP_WIDTH = 360;
 const MIN_CONTENT_HEIGHT = 300;
-const RUNNING_CONTENT_HEIGHT = 500;
-const MAX_CONTENT_HEIGHT = 640;
+const RUNNING_CONTENT_HEIGHT = 320;
+const SUCCESS_CONTENT_HEIGHT = 200;
+const MAX_CONTENT_HEIGHT = 1200;
 const { arcaTarget } = require("./arcaIdentity");
 
 /**
  * @param {{
  *   BrowserWindow: typeof import("electron").BrowserWindow,
  *   ipcMain: import("electron").IpcMain,
+ *   screen?: import("electron").Screen,
  *   pagePath: string,
  *   preloadPath: string,
+ *   readAppearance?: (parent: unknown) => Promise<object | null> | undefined,
  *   startConnect: (serverUrl: string, onOutput: (text: string) => void) =>
  *     ReturnType<typeof import("./arca").startArcaConnect>,
  *   commandLine: (serverUrl: string) => string,
@@ -44,8 +48,10 @@ const { arcaTarget } = require("./arcaIdentity");
 function createArcaConnectFlow({
   BrowserWindow,
   ipcMain,
+  screen,
   pagePath,
   preloadPath,
+  readAppearance,
   startConnect,
   commandLine,
   startLogin,
@@ -79,13 +85,30 @@ function createArcaConnectFlow({
     const consoleState = consoles.get(event.sender.id);
     const consoleWindow = consoleState?.win;
     const measured = Number(payload?.height);
-    if (!consoleWindow || !Number.isFinite(measured) || measured <= 0) return;
+    if (
+      !consoleWindow ||
+      !consoleState.initialized() ||
+      !Number.isFinite(measured) ||
+      measured <= 0
+    )
+      return;
+    const compact = consoleState.phase() !== "asking";
     const minimum =
-      consoleState.phase() === "running" ? RUNNING_CONTENT_HEIGHT : MIN_CONTENT_HEIGHT;
-    const height = Math.min(MAX_CONTENT_HEIGHT, Math.max(minimum, Math.ceil(measured)));
+      consoleState.phase() === "done"
+        ? SUCCESS_CONTENT_HEIGHT
+        : compact
+          ? RUNNING_CONTENT_HEIGHT
+          : MIN_CONTENT_HEIGHT;
+    const height = Math.min(
+      compact ? 520 : MAX_CONTENT_HEIGHT,
+      Math.max(minimum, Math.ceil(measured)),
+    );
+    const width = compact ? POPUP_WIDTH : CONTENT_WIDTH;
     try {
       if (!consoleWindow.isDestroyed()) {
-        consoleWindow.setContentSize(CONTENT_WIDTH, height, true);
+        if (compact) consoleState.dock(height);
+        else consoleWindow.setContentSize(width, height, true);
+        if (!consoleWindow.isVisible?.()) consoleWindow.show();
       }
     } catch {
       // Window mid-teardown; content sizing is best-effort.
@@ -126,11 +149,13 @@ function createArcaConnectFlow({
       return activeRun.promise;
     }
     const promise = new Promise((resolve) => {
-      // Opens as a compact consent card; grows on Confirm when the page
-      // reveals its terminal pane (see index.html's data-phase styling).
+      // The renderer measures consent and terminal content to size the window.
       const win = new BrowserWindow({
         parent: parentWin ?? undefined,
-        modal: true,
+        modal: false,
+        frame: false,
+        transparent: true,
+        backgroundColor: "#00000000",
         width: CONTENT_WIDTH,
         height: MIN_CONTENT_HEIGHT,
         useContentSize: true,
@@ -155,6 +180,32 @@ function createArcaConnectFlow({
       let loginAttempted = false;
       let connect = null;
       let settled = false;
+      let lastResult = null;
+      let appearance = null;
+      let initialized = false;
+      const dock = (height = win.getContentBounds?.().height ?? RUNNING_CONTENT_HEIGHT) => {
+        const anchor = parentWin?.getContentBounds?.() ?? screen?.getPrimaryDisplay?.().workArea;
+        if (win.isDestroyed()) return;
+        if (!anchor) {
+          win.setContentSize(POPUP_WIDTH, height, true);
+          return;
+        }
+        const workArea = screen?.getDisplayMatching?.(anchor).workArea ?? anchor;
+        const right = Math.min(anchor.x + anchor.width, workArea.x + workArea.width);
+        const bottom = Math.min(anchor.y + anchor.height, workArea.y + workArea.height);
+        const bounds = {
+          x: Math.max(workArea.x + 16, right - POPUP_WIDTH - 16),
+          y: Math.max(workArea.y + 16, bottom - height - 16),
+          width: POPUP_WIDTH,
+          height,
+        };
+        win.setBounds(bounds, true);
+      };
+      const followParent = () => {
+        if (phase !== "asking") dock();
+      };
+      parentWin?.on?.("move", followParent);
+      parentWin?.on?.("resize", followParent);
       const sendInit = (reason) => {
         try {
           if (win.isDestroyed()) return;
@@ -163,6 +214,7 @@ function createArcaConnectFlow({
             serverUrl,
             command: commandLine(serverUrl),
             reason: reason ?? null,
+            appearance,
           });
         } catch {
           // Window torn down mid-send; the close handler settles the flow.
@@ -206,20 +258,25 @@ function createArcaConnectFlow({
             runCommand(true);
             return;
           }
-          phase = "done";
+          phase = result.ok === true ? "done" : "failed";
           send("arca-connect:done", {
             ok: result.ok === true,
             error: result.ok === true ? null : (result.error ?? "Connecting to Arca failed."),
           });
-          settle({ ...result, shownInConsole: true });
+          lastResult = { ...result, shownInConsole: true };
+          if (result.ok === true) settle(lastResult);
         });
       };
 
       consoles.set(consoleId, {
         win,
         phase: () => phase,
+        initialized: () => initialized,
+        dock,
         onConfirm: () => {
-          if (phase !== "asking") return;
+          if (phase !== "asking" && phase !== "failed") return;
+          loginAttempted = false;
+          lastResult = null;
           log(`arca connect: user confirmed; running against ${serverUrl}`);
           runCommand();
         },
@@ -235,6 +292,8 @@ function createArcaConnectFlow({
       });
 
       win.on("closed", () => {
+        parentWin?.removeListener?.("move", followParent);
+        parentWin?.removeListener?.("resize", followParent);
         consoles.delete(consoleId);
         if (phase === "running" && connect) {
           // Closing mid-run kills the command: an unwatched enrollment must
@@ -246,6 +305,10 @@ function createArcaConnectFlow({
           settle({ ok: false, canceled: true, error: "Connecting to Arca was canceled." });
           return;
         }
+        if (lastResult) {
+          settle(lastResult);
+          return;
+        }
         // Declining the console is a deliberate user choice, not a failure —
         // `canceled` tells the picker to stay silent instead of rendering a
         // red error with a retry.
@@ -255,10 +318,18 @@ function createArcaConnectFlow({
       // did-finish-load fires after the page's top-level script ran, so its
       // IPC listeners exist before init arrives (ready-to-show can race them).
       win.webContents.once("did-finish-load", () => {
-        sendInit(options.reason);
-      });
-      win.once("ready-to-show", () => {
-        win.show();
+        const initialize = (snapshot) => {
+          appearance = snapshot ?? null;
+          initialized = true;
+          sendInit(options.reason);
+        };
+        if (readAppearance) {
+          void Promise.resolve()
+            .then(() => readAppearance(parentWin))
+            .then(initialize, () => initialize(null));
+        } else {
+          initialize(null);
+        }
       });
       void win.loadFile(pagePath);
       activeRun = {
@@ -282,8 +353,10 @@ module.exports = {
   CONFIRM_CHANNEL,
   RESIZE_CHANNEL,
   CONTENT_WIDTH,
+  POPUP_WIDTH,
   MIN_CONTENT_HEIGHT,
   RUNNING_CONTENT_HEIGHT,
+  SUCCESS_CONTENT_HEIGHT,
   MAX_CONTENT_HEIGHT,
   createArcaConnectFlow,
 };

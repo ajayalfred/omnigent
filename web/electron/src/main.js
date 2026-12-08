@@ -538,8 +538,22 @@ function startArcaHostConnect(serverUrl, deps) {
 const arcaConnectFlow = createArcaConnectFlow({
   BrowserWindow,
   ipcMain,
+  screen,
   pagePath: path.join(__dirname, "..", "arca-connect", "index.html"),
   preloadPath: path.join(__dirname, "arca_connect_preload.js"),
+  readAppearance: (parent) =>
+    parent?.webContents.executeJavaScript(`(() => {
+    const styles = getComputedStyle(document.documentElement);
+    const properties = [
+      "--popover", "--popover-foreground", "--muted", "--muted-foreground",
+      "--foreground-tertiary", "--secondary", "--border", "--menu-surface-border",
+      "--primary-cta", "--primary-cta-foreground", "--ring", "--brand-accent", "--success",
+      "--text-ui", "--text-sm", "--ui-font-family"
+    ];
+    const tokens = Object.fromEntries(properties.map((name) => [name, styles.getPropertyValue(name).trim()]));
+    tokens["--danger"] = styles.getPropertyValue("--destructive").trim();
+    return { tokens, colorScheme: document.documentElement.classList.contains("dark") ? "dark" : "light" };
+  })()`),
   startConnect: (serverUrl, onOutput) => startArcaHostConnect(serverUrl, { onOutput }),
   startLogin: (serverUrl) => arca.startArcaLogin(serverUrl),
   loginCommandLine: (serverUrl) => {
