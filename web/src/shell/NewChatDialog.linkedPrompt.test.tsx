@@ -182,6 +182,7 @@ function reloadPage() {
 }
 
 beforeEach(() => {
+  serverInfo.factory_available = false;
   vi.mocked(useHosts).mockReturnValue({
     data: [{ host_id: "host_1", name: "box", owner: "me", status: "online" } as Host],
   } as ReturnType<typeof useHosts>);
@@ -268,6 +269,27 @@ async function submitWhenReady() {
 }
 
 describe("embedded prompt link", () => {
+  // Choosing an idea must not let a host remount restore an older linked prompt.
+  it("replaces the draft with the latest chosen idea and keeps it through a host remount", async () => {
+    serverInfo.factory_available = true;
+    const { rerender } = renderLanding();
+    fireEvent.change(composer(), { target: { value: "My existing draft" } });
+    fireEvent.click(await screen.findByRole("button", { name: /^Build a feature/ }));
+    expect(composer()).toHaveValue(
+      "Build a feature. Turn an idea into working code, from the first plan to a feature ready to ship." +
+        " Help me scope the work and make a plan before making changes.",
+    );
+    fireEvent.click(screen.getByRole("button", { name: /^Explore codebase/ }));
+    const draft = (composer() as HTMLTextAreaElement).value;
+    expect(draft).toBe(
+      "Explore codebase. Find your way around a repo and understand how the pieces fit together." +
+        " Help me scope the work and make a plan before making changes.",
+    );
+    expect(composer()).toHaveFocus();
+    rerender(<Landing visit={2} />);
+    expect(composer()).toHaveValue(draft);
+  });
+
   it("keeps the prompt when the host remounts the composer in the same commit", () => {
     const { rerender } = renderLanding();
     expect(composer()).toHaveValue("hello_world");

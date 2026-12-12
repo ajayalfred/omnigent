@@ -5,6 +5,9 @@ import {
 } from "@/lib/nestedSessionDrafts";
 import { PROMPT_APPEND_PARAM, SPACE_START_PARAM } from "@/spaces/host/spacePages";
 import { landingDrafts } from "./landingDrafts";
+import { NewSessionFactory, NewSessionGreeting } from "./newSessionHome/NewSessionHome";
+import { attachHomeFactorySetupChat, beginHomeFactorySetup } from "@/lib/homeFactorySetup";
+import type { ProjectConfig } from "@/lib/projectsApi";
 import { useSiblingSessionDestinations } from "@/hooks/useSharing";
 import { useLoadedConversations } from "@/hooks/useSidebarData";
 import { useStableCallback } from "@/hooks/useStableCallback";
@@ -195,7 +198,7 @@ import {
   sandboxProfilesEnabled,
 } from "@/lib/capabilities";
 import { isBootFallbackInfo } from "@/lib/bootCapabilities";
-import { useHeading, usePoweredBy } from "@/lib/branding";
+import { useBranding, useHeading, usePoweredBy } from "@/lib/branding";
 import {
   isSlashCommandText,
   matchSlashCommandInvocation,
@@ -2168,6 +2171,7 @@ export interface LandingDraft {
   // project's stored defaults win (the prefill writes are fill-empty-only).
   project: string;
   message: string;
+  factoryIdea?: { title: string } | null;
   files: File[];
   /** Files and sessions tagged with "@" in ``message``. */
   mentions?: TaggedMentions;
@@ -2448,6 +2452,7 @@ function NewChatLandingContent({
   // submit the form and would otherwise bypass the Button entirely.
   const { trackClick } = useOmnigentAnalytics();
   const heading = useHeading();
+  const branding = useBranding();
   const poweredBy = usePoweredBy();
   const serverUrl = getCliServerUrl();
 
@@ -2740,6 +2745,9 @@ function NewChatLandingContent({
     if (restoresKeptLinkedPrompt) return keptLinkedPrompt?.text ?? "";
     return restoredDraft?.message ?? "";
   });
+  const [factoryIdea, setFactoryIdea] = useState<{ title: string } | null>(() =>
+    restoresDraftText && projectParam === "" ? (restoredDraft?.factoryIdea ?? null) : null,
+  );
   // The message a link mounting this composer found here, before its prompt took the box: what
   // the link's added text goes after. Null once used, or when the composer mounted without one.
   const messageBeforeLinkRef = useRef<string | null>(
@@ -2765,6 +2773,7 @@ function NewChatLandingContent({
       // Added text keeps the draft's space; a replacing link's text is from its own.
       if (!appending) linkSpaceRef.current = searchParams.get(SPACE_START_PARAM) ?? undefined;
       setMessage(next);
+      setFactoryIdea(null);
       // Added text keeps the message's tags; a replacing link's text is literal, so the parked
       // copy carries none of the old tags.
       if (!appending) clearTaggedMentionsRef.current();
@@ -3313,6 +3322,7 @@ function NewChatLandingContent({
     mcpRegistryServices,
     project: projectParam,
     message,
+    factoryIdea,
     files,
     pickedAgentId,
     selectedHostId,
@@ -6408,6 +6418,12 @@ function NewChatLandingContent({
       setCreateError(highlight.refusal);
       return;
     }
+    const startsFactoryProject =
+      factoryIdea !== null && !floating && !onProjectHome && !siblingSourceId && !selectedProject;
+    if (startsFactoryProject && (info === "loading" || info.factory_available !== true)) {
+      setCreateError("Factory is unavailable. Your prompt is saved; try again when it is enabled.");
+      return;
+    }
     if (createAttemptRef.current !== null) return;
     const createAttempt = Symbol();
     createAttemptRef.current = createAttempt;
@@ -6439,7 +6455,7 @@ function NewChatLandingContent({
     let createdSessionId: string | undefined;
     // A page waiting on this create (a space's New session) learns of the session only once
     // it took its first message; any other end of this call reports the attempt failed.
-    const creationAttempt = beginSessionCreation();
+    let creationAttempt: ReturnType<typeof beginSessionCreation> | null = null;
     let creationNoted = false;
     let undeliveredPrompt: PendingInitialPrompt | null = null;
     // Single teardown for EVERY create-failure exit (the `catch` and the
@@ -6572,6 +6588,102 @@ function NewChatLandingContent({
         expandMentionTokens(sanitizeInitialPrompt(message), taggedMentions),
         taggedMentions.some((m) => m.marker.startsWith("[Session: ")),
       );
+      if (startsFactoryProject) {
+        try {
+          if (effectiveAgentId === PENDING_AGENT_ID) {
+            throw new Error("Save your custom agent before using it as the project Lead.");
+          }
+          if (smartRoutingHarnessSelected || pinnedNativeRoutes) {
+            throw new Error(
+              "Choose a specific harness and turn off Smart Routing before starting this project's Lead. The current role-start API cannot route from your first prompt.",
+            );
+          }
+          if (codexPlanMode) {
+            throw new Error(
+              "Factory Lead sessions do not support the Codex Plan toggle yet. Turn it off to continue; your prompt still asks the Lead to plan before making changes.",
+            );
+          }
+          if (sandboxSelected) {
+            throw new Error(
+              "Factory Lead startup currently requires a connected host. Choose a host and its working directory to create this project.",
+            );
+          }
+          const config: ProjectConfig = {
+            agent_id: effectiveAgentId ?? undefined,
+            harness: selectedNativeHarness ?? pickedHarness ?? undefined,
+            ...(normalizedModelOverride ? { model: normalizedModelOverride } : {}),
+            ...(normalizedReasoningEffort ? { effort: normalizedReasoningEffort } : {}),
+            host_id: selectedHostId ?? undefined,
+            workspace: workspaceTrimmed,
+            use_worktree: shouldCreateWorktree,
+            ...(shouldCreateWorktree && baseBranch.trim()
+              ? { base_branch: baseBranch.trim() }
+              : {}),
+          };
+          const selectedPermissionMode = agentSupportsPermissionMode
+            ? permissionMode
+            : agentSupportsApprovalMode
+              ? bypassSandbox
+                ? "bypass"
+                : approvalMode
+              : agentSupportsCursorMode
+                ? cursorExecMode
+                : agentSupportsAgySkip
+                  ? agySkipMode
+                  : agentSupportsDevinPermission
+                    ? devinPermissionMode
+                    : null;
+          const setup = await beginHomeFactorySetup({
+            title: factoryIdea.title,
+            prompt: initialPrompt,
+            config,
+            files,
+            leadOverrides: {
+              ...(selectedPermissionMode ? { permission_mode: selectedPermissionMode } : {}),
+              ...(costControlOverride ? { cost_control: costControlOverride } : {}),
+              ...(mcpServicesForLaunch.length ? { mcp_services: mcpServicesForLaunch } : {}),
+            },
+          });
+          if (onScreenRef.current && window.location.href === createLocation) {
+            localConv = beginLocalConversation(
+              initialPrompt,
+              files,
+              newTempConversation(),
+              { id: null, name: setup.projectName },
+              {
+                modelOverride: normalizedModelOverride,
+                llmModel: resolvedDefaultModel,
+                reasoningEffort: normalizedReasoningEffort,
+                harness: selectedNativeHarness ?? pickedHarness ?? null,
+                boundAgentId: effectiveAgentId,
+                boundAgentName: agent?.display_name ?? agent?.name ?? null,
+                hostId: selectedHostId,
+                costControlModeOverride: costControlOverride ?? null,
+              },
+            );
+            if (!localConv) throw new Error("Couldn’t open your Lead conversation. Try again.");
+            attachHomeFactorySetupChat(setup.id, {
+              tempConvId: localConv.tempConvId,
+              pendingMsgTempId: localConv.pendingMsgTempId,
+            });
+            if (submittedLinkedPrompt !== null) {
+              submittedKeptPromptIds.delete(submittedLinkedPrompt.id);
+              forgetKeptLinkedPrompt(siblingSourceId, submittedLinkedPrompt);
+            }
+            void navigate(
+              `/c/${localConv.tempConvId}?${new URLSearchParams({ factorySetup: setup.id })}`,
+            );
+          } else {
+            returnDraftToUser();
+          }
+        } catch (error) {
+          returnDraftToUser(localConv?.tempConvId);
+          tearDownLocalConversation();
+          setCreateError(error instanceof Error ? error.message : "Couldn’t prepare your project.");
+        }
+        return;
+      }
+      creationAttempt = beginSessionCreation();
       // Native terminal agents open terminal-first: `omnigent.ui: terminal`
       // tells the UI to render the terminal wrapper, and `omnigent.wrapper`
       // selects which CLI bridge the runner launches — the values are the
@@ -7169,7 +7281,7 @@ function NewChatLandingContent({
       if (localConv !== null) showToast(msg);
       else setCreateError(msg);
     } finally {
-      if (!creationNoted) noteSessionCreationFailed(creationAttempt);
+      if (!creationNoted && creationAttempt !== null) noteSessionCreationFailed(creationAttempt);
       if (createAttemptRef.current === createAttempt) {
         createAttemptRef.current = null;
         setCreating(false);
@@ -7707,14 +7819,18 @@ function NewChatLandingContent({
   // The chord the panel advertises beside Send, in ARIA's spelling.
   const sendKeyShortcuts = submitWithModEnter ? `${ARIA_MOD_KEY}+Enter` : "Enter";
   let composerAppearance: "panel" | "glass" | "default" = "default";
+  const showNewSessionHome = !floating && !onProjectHome && !siblingSourceId && !selectedProject;
+  const showFactoryIdeas =
+    showNewSessionHome && info !== "loading" && info.factory_available === true;
   if (floating) composerAppearance = "panel";
+  else if (showNewSessionHome) composerAppearance = "default";
   else if (isMobileViewport) composerAppearance = "glass";
   // The panel's prompt sits under the window's top edge, so suggestions open below it.
   const suggestionPlacement = floating ? "below" : "above";
 
   return (
-    // Desktop keeps the centered composition; mobile docks the composer. The
-    // project home floats just the composer over its board.
+    // The full-page home scrolls as one column; project and floating composers
+    // keep their existing placement.
     <div
       ref={setLandingSurface}
       className={cn(
@@ -7722,7 +7838,9 @@ function NewChatLandingContent({
         floating
           ? "min-h-0 flex-1 overflow-y-auto"
           : !onProjectHome &&
-              "min-h-0 flex-1 items-stretch justify-center md:items-center md:pb-24",
+              (showNewSessionHome
+                ? "new-session-home min-h-0 flex-1 items-start justify-center overflow-y-auto"
+                : "min-h-0 flex-1 items-stretch justify-center md:items-center md:pb-24"),
       )}
       data-testid="new-chat-landing"
       data-presentation={presentation.kind}
@@ -7733,16 +7851,24 @@ function NewChatLandingContent({
           viewport edges on phones. */}
       <div
         className={cn(
-          "flex min-h-0 w-full flex-col md:select-none",
+          "flex min-h-0 w-full flex-col",
+          !showNewSessionHome && "md:select-none",
           floating
             ? "flex-1"
-            : !onProjectHome &&
+            : showNewSessionHome
+              ? "new-session-home-content"
+              : !onProjectHome &&
                 "max-w-[800px] items-center px-4 pt-8 pb-[max(16px,env(safe-area-inset-bottom))] md:pb-16",
         )}
       >
         {/* The panel has its own header, so it shows no heading. */}
         {floating ? null : onProjectHome ? (
           isMobileViewport && workspaceControls
+        ) : showNewSessionHome ? (
+          <>
+            <NewSessionGreeting heading={heading} showGreeting={branding.heading === null} />
+            {isMobileViewport && workspaceControls}
+          </>
         ) : (
           /* On phones the heading yields its height first, so a long draft cannot
             push Send below the keyboard. */
@@ -7803,6 +7929,7 @@ function NewChatLandingContent({
           className={cn(
             "relative flex min-w-0 flex-col gap-0",
             floating ? "min-h-0 w-full flex-1" : COMPOSER_COLUMN_WIDTH,
+            showNewSessionHome && "new-session-home-surface max-w-none",
           )}
           data-testid="new-chat-landing-composer-surface"
         >
@@ -8807,6 +8934,16 @@ function NewChatLandingContent({
             </Button>
           </div>
         ) : null}
+        {showFactoryIdeas && (
+          <NewSessionFactory
+            onChooseIdea={(prompt, idea) => {
+              setFactoryIdea({ title: idea.title });
+              setMessage(prompt);
+              textareaRef.current?.focus();
+              landingSurface?.scrollTo?.({ top: 0, behavior: "auto" });
+            }}
+          />
+        )}
       </div>
 
       {poweredBy ? (

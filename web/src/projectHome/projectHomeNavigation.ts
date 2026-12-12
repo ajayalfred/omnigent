@@ -6,6 +6,17 @@ export function projectHomePath(projectName: string, projectId?: string): string
   return projectId ? `${path}?${new URLSearchParams({ [PROJECT_ID_PARAM]: projectId })}` : path;
 }
 
+/** The stable project identity in a full-page role conversation, under any mount path. */
+export function projectIdFromAgentPath(pathname: string): string | null {
+  const match = /\/projects\/([^/]+)\/agents\/[^/]+\/?$/.exec(pathname);
+  if (!match) return null;
+  try {
+    return decodeURIComponent(match[1]);
+  } catch {
+    return null;
+  }
+}
+
 /** The project home's query parameter naming the session in its side panel. */
 export const PROJECT_PANEL_SESSION_PARAM = "session";
 

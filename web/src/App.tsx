@@ -88,6 +88,18 @@ const ProjectHomePage = withPageView(
     lazy(() => import("@/pages/ProjectHomePage").then((m) => ({ default: m.ProjectHomePage }))),
   ),
 );
+const ProjectSetupPage = withPageView(
+  "project_setup",
+  withPaneLoading(
+    lazy(() => import("@/pages/ProjectSetupPage").then((m) => ({ default: m.ProjectSetupPage }))),
+  ),
+);
+const ProjectAgentPage = withPageView(
+  "project_agent",
+  withPaneLoading(
+    lazy(() => import("@/pages/ProjectAgentPage").then((m) => ({ default: m.ProjectAgentPage }))),
+  ),
+);
 const TicketLinkPage = withPageView(
   "ticket_link",
   withPaneLoading(
@@ -312,6 +324,30 @@ function AppRoutes({ basename }: AppProps) {
           />
           <Route path={`${prefix}/inbox`} element={<InboxPage />} />
           <Route path={`${prefix}/projects/:projectName`} element={<ProjectHomeRoute />} />
+          <Route
+            path={`${prefix}/factory/setup/:setupId`}
+            element={
+              info === "loading" ? (
+                <PaneLoading />
+              ) : info.factory_available === true ? (
+                <ProjectSetupPage />
+              ) : (
+                <NotFoundPage />
+              )
+            }
+          />
+          <Route
+            path={`${prefix}/projects/:projectId/agents/:identityId`}
+            element={
+              info === "loading" ? (
+                <PaneLoading />
+              ) : info.factory_available === true ? (
+                <ProjectAgentPage />
+              ) : (
+                <NotFoundPage />
+              )
+            }
+          />
           <Route
             path={`${prefix}/projects/:projectId/:ticketRef`}
             element={

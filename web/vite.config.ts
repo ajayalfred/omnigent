@@ -334,6 +334,14 @@ function safariLookbehindWorkarounds(): Plugin {
 }
 
 export default defineConfig(({ command, mode }) => ({
+  define:
+    command === "serve"
+      ? {
+          "import.meta.env.VITE_OMNIGENT_SERVER_URL": JSON.stringify(
+            `${parsed.origin}${parsed.pathname}${ORG_ID ? `?o=${ORG_ID}` : ""}`,
+          ),
+        }
+      : {},
   // Relative asset base for production builds so the SPA can be served under
   // any path prefix (e.g. code-server's `/proxy/6767/`), decided purely at
   // server runtime via OMNIGENT_WEB_BASE_PATH — no separate build needed per

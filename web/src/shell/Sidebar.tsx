@@ -463,6 +463,7 @@ import { isCanvasPathname } from "@/canvas/canvasNavigation";
 import {
   PROJECT_ID_PARAM,
   projectHomePath,
+  projectIdFromAgentPath,
   projectNameFromHomePath,
 } from "@/projectHome/projectHomeNavigation";
 import {
@@ -762,6 +763,8 @@ function useActiveNavItem(): {
   const isNewSessionRoute =
     activeConversationId == null &&
     projectHomeName == null &&
+    projectIdFromAgentPath(location.pathname) === null &&
+    !/\/factory\/setup\/[^/]+\/?$/.test(location.pathname) &&
     (gridId == null || !isFeatureEnabled(serverInfo, "grid_sessions_display_ui")) &&
     !isInboxPage &&
     !isCanvasPage &&
@@ -3499,9 +3502,13 @@ function ConversationList({
   const navigate = useNavigate();
   const location = useLocation();
   const projectHomeId = new URLSearchParams(location.search).get(PROJECT_ID_PARAM);
+  const agentProjectId = projectIdFromAgentPath(location.pathname);
   // The open board's row: its name matches, and so does the URL's project id when present.
   const projectHomeRowActive = (project: { name: string; id?: string | null }) =>
-    projectHomeName === project.name && (projectHomeId === null || projectHomeId === project.id);
+    agentProjectId !== null
+      ? agentProjectId === project.id
+      : projectHomeName === project.name &&
+        (projectHomeId === null || projectHomeId === project.id);
   // By name alone the board opens the viewer's own namesake first, else the one shared
   // project it finds. This observer never fetches; it shares the board's options so a
   // refetch it happens to drive runs the real lookup, without retries.
@@ -3511,12 +3518,14 @@ function ConversationList({
   });
   // An id in the URL names the shared project even under a stale name.
   const sharedProjectHomeActive = (project: { name: string; id: string }) =>
-    projectHomeName !== null &&
-    (projectHomeId !== null
-      ? projectHomeId === project.id
-      : projectHomeName === project.name &&
-        !projects.some((owned) => owned.name === project.name) &&
-        resolvedSharedProjectId(sharedProjectLookup) === project.id);
+    agentProjectId !== null
+      ? agentProjectId === project.id
+      : projectHomeName !== null &&
+        (projectHomeId !== null
+          ? projectHomeId === project.id
+          : projectHomeName === project.name &&
+            !projects.some((owned) => owned.name === project.name) &&
+            resolvedSharedProjectId(sharedProjectLookup) === project.id);
   const handleProjectRenamed = useStableCallback(
     (oldName: string, newName: string, projectId?: string | null) => {
       renameExpandedProject(oldName, newName);

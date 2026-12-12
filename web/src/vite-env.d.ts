@@ -1,6 +1,8 @@
 /// <reference types="vite/client" />
 
 interface ImportMetaEnv {
+  /** Non-secret backend identity for checkpoints saved through the local dev proxy. */
+  readonly VITE_OMNIGENT_SERVER_URL?: string;
   /** Mine/Shared session refresh intervals in milliseconds; positive integers. */
   readonly VITE_MINE_REFRESH_MS?: string;
   readonly VITE_SHARED_REFRESH_MS?: string;

@@ -1,4 +1,7 @@
 import { ChatPullRequestReferenceScope } from "@/shell/pullRequestReferences/ChatPullRequestReferenceScope";
+import { HomeFactoryChatSetup } from "@/components/chat/HomeFactoryChatSetup";
+import { getHomeFactorySetup } from "@/lib/homeFactorySetup";
+import { getIdentityStatus, resolveIdentity } from "@/lib/identity";
 import { clearLocalReviewContexts, usePendingLocalReviewContexts } from "@/lib/localReviewContext";
 import { buildOutgoingMessage, carriesMessageContext } from "@/lib/outgoingComposerMessage";
 import { useWarmSwitchConversationId } from "@/lib/warmSessionSwitch";
@@ -529,6 +532,17 @@ export function BtwSidechatAnswer({ answer }: { answer: string }) {
  * items fetch (no useConversationItems here).
  */
 export function ChatPage() {
+  const { search } = useLocation();
+  const factorySetupId = new URLSearchParams(search).get("factorySetup");
+  return (
+    <>
+      {factorySetupId && <HomeFactoryChatSetup key={factorySetupId} />}
+      <ChatPageContent />
+    </>
+  );
+}
+
+function ChatPageContent() {
   const { conversationId: urlConvId } = useParams<{ conversationId: string }>();
   const activeConversationId = useChatStore((s) => s.conversationId);
   const rebasePath = useRebasePath();
@@ -583,10 +597,23 @@ export function ChatPage() {
   // intentionally don't await it here. The store's `loadingConversation` flag
   // drives the loading UI below; `conversationLoadError` drives the error UI.
   useEffect(() => {
-    if (warmSwitchPending) return;
+    if (warmSwitchPending) return undefined;
     // A temporary route has no client session after a reload. Return to its
     // board or the landing page so it cannot strand a read-only phantom chat.
     if (isStaleTempConvId(urlConvId)) {
+      const setupId = new URLSearchParams(search).get("factorySetup");
+      if (setupId) {
+        let cancelled = false;
+        void resolveIdentity().then(() => {
+          if (cancelled || getIdentityStatus().kind === "unreachable") return;
+          if (getHomeFactorySetup(setupId)?.chat?.tempConvId !== urlConvId) {
+            void navigate("/", { replace: true });
+          }
+        });
+        return () => {
+          cancelled = true;
+        };
+      }
       const canvas = isCanvasPathname(pathname, rebasePath("/canvas"));
       navigate(
         canvas
@@ -594,9 +621,10 @@ export function ChatPage() {
           : "/",
         { replace: true },
       );
-      return;
+      return undefined;
     }
     void useChatStore.getState().switchTo(urlConvId ?? null);
+    return undefined;
   }, [urlConvId, warmSwitchPending, navigate, pathname, search, rebasePath]);
 
   useConversationRedirect(effectiveConvId);

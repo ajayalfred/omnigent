@@ -603,7 +603,7 @@ export function hydrateLocalConversation(
   navigate: (to: string, opts?: { replace?: boolean }) => void,
   isStillViewing: () => boolean = () => true,
   project?: LocalConversationProject,
-  initialInputAccepted = false,
+  initialInputAccepted: boolean | "external" = false,
 ): void {
   const shouldSend = !initialInputAccepted && hasPendingLocalMessage(tempConvId);
   const restoredDraft = conversationRegistry.peek(tempConvId)?.getState().failedSendDraft;
@@ -627,19 +627,10 @@ export function hydrateLocalConversation(
   }
 
   if (!shouldSend) {
-    if (initialInputAccepted) {
-      setterFor(realId)((state) => ({
-        startupPending: true,
-        pendingUserMessages: state.pendingUserMessages.map((message) =>
-          message.tempId === pendingMsgTempId
-            ? { ...message, posted: true, initialDraft: undefined }
-            : message,
-        ),
-      }));
-    }
+    if (initialInputAccepted === true) markLocalConversationInputAccepted(realId, pendingMsgTempId);
     // Stop may have restored the draft while the create request was in flight.
     const cancel =
-      initialInputAccepted && restoredDraft ? interruptSession(realId) : Promise.resolve();
+      initialInputAccepted === true && restoredDraft ? interruptSession(realId) : Promise.resolve();
     void cancel
       .catch((err) => {
         const { code } = describeSendFailure(err);
@@ -680,6 +671,22 @@ export function hydrateLocalConversation(
     pinnedConversationId: realId,
     reusePendingTempId: pendingMsgTempId,
   });
+}
+
+/** Release a startup bubble only after its external sender confirms acceptance. */
+export function markLocalConversationInputAccepted(
+  realId: string,
+  pendingMsgTempId: string,
+  waitForResponse = true,
+): void {
+  setterFor(realId)((state) => ({
+    ...(waitForResponse ? { startupPending: true } : {}),
+    pendingUserMessages: state.pendingUserMessages.map((message) =>
+      message.tempId === pendingMsgTempId
+        ? { ...message, posted: true, initialDraft: undefined }
+        : message,
+    ),
+  }));
 }
 
 /**
