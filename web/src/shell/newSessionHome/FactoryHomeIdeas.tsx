@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
-import { HOME_IDEA_SECTIONS, type HomeIdea } from "./homeIdeas";
+import { HOME_IDEA_SECTIONS, HOME_IDEA_SETUP_INSTRUCTIONS, type HomeIdea } from "./homeIdeas";
 import { HomeAvatarMarquee } from "./HomeAvatarMarquee";
 
 export default function FactoryHomeIdeas({
@@ -70,13 +70,7 @@ export default function FactoryHomeIdeas({
                           idea.placement,
                         )}
                         onClick={() =>
-                          onChooseIdea(
-                            idea.title +
-                              ". " +
-                              idea.description +
-                              " Help me scope the work and make a plan before making changes.",
-                            idea,
-                          )
+                          onChooseIdea(`${idea.intent} ${HOME_IDEA_SETUP_INSTRUCTIONS}`, idea)
                         }
                       >
                         <Icon size={22} strokeWidth={1.6} aria-hidden="true" />

@@ -15,7 +15,7 @@
   );
   --home-glow-end: color-mix(in srgb, var(--home-edge-end) var(--home-glow-opacity), transparent);
   --home-glow-blur: 18px;
-  --home-edge-opacity: 0.6;
+  --home-edge-opacity: 0.4;
   --home-card-bg: color-mix(in srgb, var(--foreground) 2.5%, var(--background));
   --home-card-hover: color-mix(in srgb, var(--foreground) 4.5%, var(--background));
   --home-card-border: color-mix(in srgb, var(--foreground) 10%, transparent);
@@ -32,10 +32,10 @@
   --home-composer-focus-border: color-mix(in srgb, var(--foreground) 12%, transparent);
   --home-tray-bg: color-mix(in srgb, var(--foreground) 3%, var(--background));
   --home-composer-accent: oklch(from var(--primary) clamp(0.64, l, 0.8) min(c, 0.14) h);
-  --home-glow-start: rgb(0 0 0 / 0%);
-  --home-glow-end: rgb(0 0 0 / 0%);
+  --home-glow-start: rgb(0 0 0 / 34%);
+  --home-glow-end: rgb(0 0 0 / 34%);
   --home-glow-blur: 8px;
-  --home-edge-opacity: 0.25;
+  --home-edge-opacity: 0.15;
   --home-card-bg: color-mix(in srgb, var(--foreground) 3%, var(--background));
   --home-card-hover: color-mix(in srgb, var(--foreground) 5%, var(--background));
   --home-card-border: color-mix(in srgb, var(--foreground) 8%, transparent);
@@ -83,8 +83,8 @@
 }
 
 .dark .new-session-home-surface:focus-within {
-  --home-glow-start: rgb(0 0 0 / 42%);
-  --home-glow-end: rgb(0 0 0 / 42%);
+  --home-glow-start: rgb(0 0 0 / 34%);
+  --home-glow-end: rgb(0 0 0 / 34%);
 }
 
 .new-session-home-surface::before,
@@ -139,11 +139,11 @@
 }
 
 .new-session-home-surface:focus-within::after {
-  opacity: 0.72;
+  opacity: 0.57;
 }
 
 .dark .new-session-home-surface:focus-within::after {
-  opacity: 0.65;
+  opacity: 0.5;
 }
 
 .new-session-home .new-session-home-surface .composer-context-bar {

@@ -275,15 +275,16 @@ describe("embedded prompt link", () => {
     const { rerender } = renderLanding();
     fireEvent.change(composer(), { target: { value: "My existing draft" } });
     fireEvent.click(await screen.findByRole("button", { name: /^Build a feature/ }));
+    const setupInstructions =
+      " Help me define the goal, plan, team, working rules, and practical setup. Use the settings already selected, suggest sensible defaults, and ask one focused question at a time to fill in what’s missing. Get my approval on the project plan before the team starts work.";
     expect(composer()).toHaveValue(
-      "Build a feature. Turn an idea into working code, from the first plan to a feature ready to ship." +
-        " Help me scope the work and make a plan before making changes.",
+      "I want to turn a feature idea into working software." + setupInstructions,
     );
     fireEvent.click(screen.getByRole("button", { name: /^Explore codebase/ }));
     const draft = (composer() as HTMLTextAreaElement).value;
     expect(draft).toBe(
-      "Explore codebase. Find your way around a repo and understand how the pieces fit together." +
-        " Help me scope the work and make a plan before making changes.",
+      "I want to understand this repository, its architecture, and how its main workflows fit together." +
+        setupInstructions,
     );
     expect(composer()).toHaveFocus();
     rerender(<Landing visit={2} />);
