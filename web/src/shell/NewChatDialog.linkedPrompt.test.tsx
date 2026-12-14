@@ -274,16 +274,17 @@ describe("embedded prompt link", () => {
     serverInfo.factory_available = true;
     const { rerender } = renderLanding();
     fireEvent.change(composer(), { target: { value: "My existing draft" } });
-    fireEvent.click(await screen.findByRole("button", { name: /^Build a feature/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Own a product roadmap/ }));
     const setupInstructions =
       " Help me define the goal, plan, team, working rules, and practical setup. Use the settings already selected, suggest sensible defaults, and ask one focused question at a time to fill in what’s missing. Get my approval on the project plan before the team starts work.";
     expect(composer()).toHaveValue(
-      "I want to turn a feature idea into working software." + setupInstructions,
+      "I want an agent team to take ongoing responsibility for turning a product roadmap into shipped features, coordinating priorities, implementation, and review across releases." +
+        setupInstructions,
     );
-    fireEvent.click(screen.getByRole("button", { name: /^Explore codebase/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Maintain your engineering knowledge/ }));
     const draft = (composer() as HTMLTextAreaElement).value;
     expect(draft).toBe(
-      "I want to understand this repository, its architecture, and how its main workflows fit together." +
+      "I want an agent team to keep our engineering knowledge current as the codebase evolves, including architecture, system behavior, and documentation." +
         setupInstructions,
     );
     expect(composer()).toHaveFocus();

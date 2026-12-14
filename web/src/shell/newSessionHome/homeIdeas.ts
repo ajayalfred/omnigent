@@ -38,48 +38,50 @@ export const HOME_IDEA_SECTIONS: {
   title: string;
   rows: string;
   columns: string;
+  gradientOrigin: string;
   cards: HomeIdea[];
 }[] = [
   {
     id: "engineering",
     title: "Engineering",
+    gradientOrigin: "0% 100%",
     rows: "@min-[680px]:auto-rows-[minmax(176px,auto)]",
     cards: [
       {
-        title: "Build a feature",
-        intent: "I want to turn a feature idea into working software.",
-        description:
-          "Turn an idea into working code, from the first plan to a feature ready to ship.",
+        title: "Own a product roadmap",
+        intent:
+          "I want an agent team to take ongoing responsibility for turning a product roadmap into shipped features, coordinating priorities, implementation, and review across releases.",
+        description: "Turn roadmap priorities into shipped features across releases.",
         icon: Code2,
         placement: "@min-[680px]:col-span-2 @min-[680px]:row-span-2",
         emphasized: true,
       },
       {
-        title: "Explore codebase",
+        title: "Maintain your engineering knowledge",
         intent:
-          "I want to understand this repository, its architecture, and how its main workflows fit together.",
-        description: "Find your way around a repo and understand how the pieces fit together.",
+          "I want an agent team to keep our engineering knowledge current as the codebase evolves, including architecture, system behavior, and documentation.",
+        description: "Keep architecture, system knowledge, and documentation current.",
         icon: Search,
       },
       {
-        title: "Fix a bug",
+        title: "Run your on-call operation",
         intent:
-          "I need help investigating a bug, identifying its cause, and getting a verified fix.",
-        description: "Find the root cause and work through a focused fix.",
+          "I want an agent team to own our on-call operation: triage incoming tickets, investigate incidents, coordinate fixes, and reduce repeat failures.",
+        description: "Triage incidents, coordinate fixes, and prevent repeat failures.",
         icon: Bug,
       },
       {
-        title: "Review changes",
+        title: "Run your code review team",
         intent:
-          "I want a careful review of my code changes for bugs, risks, and unnecessary complexity.",
-        description: "Catch bugs, spot risks, and simplify your latest changes.",
+          "I want an agent team to provide ongoing review coverage across our repositories, finding bugs and helping maintain consistent engineering standards.",
+        description: "Review incoming changes and uphold engineering standards.",
         icon: GitPullRequest,
       },
       {
-        title: "Add test coverage",
+        title: "Make your codebase more reliable",
         intent:
-          "I want meaningful tests for important behavior and protection against regressions.",
-        description: "Cover the important paths and keep regressions out.",
+          "I want an agent team to continually improve reliability across our codebase by finding fragile systems, strengthening meaningful tests, and addressing recurring failures.",
+        description: "Find fragile systems and prevent recurring failures.",
         icon: TestTube2,
       },
     ],
@@ -88,38 +90,38 @@ export const HOME_IDEA_SECTIONS: {
   {
     id: "research",
     title: "Research",
+    gradientOrigin: "0% 0%",
     rows: "@min-[680px]:auto-rows-[minmax(164px,auto)]",
     columns: "@min-[680px]:grid-cols-3",
     cards: [
       {
-        title: "Research & pitch",
+        title: "Build your opportunity pipeline",
         intent:
-          "I want to find promising opportunities and turn the research into a convincing pitch.",
-        description: "Find the right opportunities and turn the research into a compelling pitch.",
+          "I want an agent team to maintain a pipeline of promising opportunities, continuously discovering and qualifying them and developing proposals we can act on.",
+        description: "Discover, qualify, and develop promising opportunities.",
         icon: Target,
         placement: "@min-[680px]:row-span-2",
         emphasized: true,
       },
       {
-        title: "Compare competitors",
+        title: "Run competitive intelligence",
         intent:
-          "I want to understand the competitive landscape, compare alternatives, and identify opportunities.",
-        description: "Map capabilities, tradeoffs, and opportunities in your market.",
+          "I want an agent team to track competitors and market shifts over time and keep us informed about emerging threats and opportunities.",
+        description: "Track competitors, market shifts, threats, and opportunities.",
         icon: BarChart3,
       },
       {
-        title: "Review a contract",
+        title: "Manage your contract review pipeline",
         intent:
-          "I need help understanding a contract, identifying risky terms, and preparing questions for legal review.",
-        description: "Spot risky terms and prepare the right questions before signing.",
+          "I want an agent team to manage our contract review pipeline by organizing incoming agreements, identifying risks, and coordinating questions and decisions with our legal team.",
+        description: "Organize agreements, flag risks, and coordinate legal review.",
         icon: ShieldCheck,
       },
       {
-        title: "Turn research into a brief",
+        title: "Run your strategic research desk",
         intent:
-          "I want to bring scattered research together into a clear brief with evidence and actionable recommendations.",
-        description:
-          "Bring scattered sources together into a clear recommendation your team can act on.",
+          "I want an agent team to investigate our important strategic questions and keep evidence-backed recommendations current as new information emerges.",
+        description: "Investigate strategic questions and keep recommendations current.",
         icon: FileText,
         placement: "@min-[680px]:col-span-2",
       },
@@ -128,48 +130,46 @@ export const HOME_IDEA_SECTIONS: {
   {
     id: "design",
     title: "Design",
+    gradientOrigin: "100% 0%",
     rows: "@min-[680px]:auto-rows-[minmax(154px,auto)]",
     columns: "@min-[680px]:grid-cols-3",
     cards: [
       {
-        title: "Fix a confusing flow",
+        title: "Own your critical user journeys",
         intent:
-          "I want to understand where people get stuck in a user flow and design a clearer way through it.",
-        description:
-          "Find where users get stuck and design clearer steps, decisions, and feedback.",
+          "I want an agent team to take ongoing responsibility for improving our critical user journeys, identifying friction and coordinating changes from discovery through delivery.",
+        description: "Find friction and improve your most important journeys.",
         icon: Palette,
         placement: "@min-[680px]:row-span-2",
       },
       {
-        title: "Improve onboarding",
+        title: "Drive activation and adoption",
         intent:
-          "I want to help new users reach their first useful outcome with less confusion and fewer steps.",
-        description: "Help new users reach their first useful outcome with fewer steps.",
+          "I want an agent team to continually improve product activation and adoption by understanding where users lose momentum and helping them reach lasting value.",
+        description: "Help users reach value and keep coming back.",
         icon: ClipboardList,
       },
       {
-        title: "Audit accessibility",
+        title: "Keep your product accessible",
         intent:
-          "I want to identify accessibility barriers in an interface and prioritize practical improvements.",
-        description: "Find contrast, navigation, and interaction issues that get in the way.",
+          "I want an agent team to maintain accessibility across our product as it evolves, identifying barriers, coordinating fixes, and tracking progress.",
+        description: "Find accessibility barriers and coordinate lasting fixes.",
         icon: Search,
       },
       {
-        title: "Simplify a dense screen",
+        title: "Make complex workflows feel simple",
         intent:
-          "I want to make a complex screen easier to understand and use, with clearer priorities and layout.",
-        description:
-          "Make a complex dashboard or settings page easier to scan and use with a clearer layout and hierarchy.",
+          "I want an agent team to understand our most demanding workflows and continually improve how clearly and easily users can complete them.",
+        description: "Make demanding workflows clearer and easier to complete.",
         icon: Target,
         placement: "@min-[680px]:col-span-2 @min-[680px]:row-span-2",
         emphasized: true,
       },
       {
-        title: "Design better empty states",
+        title: "Build and maintain your design system",
         intent:
-          "I want to help users understand an empty screen and know what useful action to take next.",
-        description:
-          "Give users useful context and a clear next step when there is nothing to show.",
+          "I want an agent team to develop and maintain reusable design patterns and guidance that keep our product experiences coherent as teams ship.",
+        description: "Keep reusable patterns and product experiences consistent.",
         icon: FileCheck2,
       },
     ],
@@ -177,47 +177,47 @@ export const HOME_IDEA_SECTIONS: {
   {
     id: "daily-work",
     title: "Productivity",
+    gradientOrigin: "100% 100%",
     rows: "@min-[680px]:auto-rows-[minmax(152px,auto)]",
     columns: "@min-[680px]:grid-cols-3",
     cards: [
       {
-        title: "Tame your inbox",
+        title: "Run your communications desk",
         intent:
-          "I want help organizing my inbox, identifying important messages, and preparing thoughtful replies.",
-        description: "Surface what matters and draft thoughtful replies.",
+          "I want an agent team to organize my incoming communications, prepare thoughtful responses, and keep track of important commitments over time.",
+        description: "Organize messages, prepare replies, and track commitments.",
         icon: Mail,
       },
       {
-        title: "Plan a project",
+        title: "Run your program office",
         intent:
-          "I want to turn a goal into a practical project with clear steps, responsibilities, and milestones.",
-        description: "Break a goal into clear steps, milestones, and a practical path forward.",
+          "I want an agent team to coordinate a portfolio of projects, keeping dependencies, milestones, responsibilities, and risks organized as the work progresses.",
+        description: "Coordinate projects, milestones, dependencies, and risks.",
         icon: ClipboardList,
         placement: "@min-[680px]:col-start-1 @min-[680px]:row-start-1 @min-[680px]:row-span-3",
         emphasized: true,
       },
       {
-        title: "Meet your Chief of Staff",
+        title: "Build your Chief of Staff team",
         intent:
-          "I want a team to help coordinate my inbox, calendar, priorities, and follow-ups so I can focus on what matters.",
-        description:
-          "Keep your inbox, calendar, and follow-ups moving while you focus on the bigger picture.",
+          "I want an agent team to act as my Chief of Staff, continuously coordinating my priorities, calendar, communications, and follow-through across my responsibilities.",
+        description: "Keep priorities, calendars, communications, and follow-through moving.",
         icon: BriefcaseBusiness,
         placement: "@min-[680px]:col-start-3 @min-[680px]:row-start-1 @min-[680px]:row-span-3",
       },
       {
-        title: "Prepare for meetings",
+        title: "Turn meetings into decisions",
         intent:
-          "I want to arrive at meetings with the right context, a useful agenda, and clear questions to resolve.",
-        description: "Bring the agenda, context, and open questions together.",
+          "I want an agent team to support our recurring meetings by preparing context, capturing decisions, and following through on commitments between meetings.",
+        description: "Prepare context, capture decisions, and drive follow-through.",
         icon: CalendarDays,
         placement: "@min-[680px]:col-start-2 @min-[680px]:row-start-2",
       },
       {
-        title: "Write a project update",
+        title: "Keep your organization aligned",
         intent:
-          "I want to turn project activity into a clear update covering progress, blockers, and next steps.",
-        description: "Share progress, blockers, and what happens next.",
+          "I want an agent team to keep our organization aligned with a current picture of progress, blockers, and decisions across teams and projects.",
+        description: "Keep teams informed about progress, blockers, and decisions.",
         icon: FileText,
         placement: "@min-[680px]:col-start-2 @min-[680px]:row-start-3",
       },
@@ -226,66 +226,40 @@ export const HOME_IDEA_SECTIONS: {
   {
     id: "operations",
     title: "Operations",
+    gradientOrigin: "0% 100%",
     rows: "@min-[680px]:auto-rows-[minmax(164px,auto)]",
     columns: "@min-[680px]:grid-cols-3",
     cards: [
       {
-        title: "Keep customers moving",
+        title: "Run your customer support operation",
         intent:
-          "I want help triaging customer requests, preparing useful responses, and keeping follow-ups on track.",
-        description:
-          "Triage the support queue, draft useful answers, and make sure every follow-up lands.",
+          "I want an agent team to take ongoing responsibility for our customer support queue, coordinating resolutions and surfacing recurring problems for lasting fixes.",
+        description: "Resolve support requests and prevent recurring customer problems.",
         icon: MessageSquare,
         placement: "@min-[680px]:col-span-2",
         emphasized: true,
       },
       {
-        title: "Find your next hire",
+        title: "Build your recruiting operation",
         intent:
-          "I want help finding suitable candidates, preparing outreach, and organizing the hiring process.",
-        description:
-          "Source promising candidates, prepare outreach, and keep the hiring process organized.",
+          "I want an agent team to run our recruiting coordination over time, maintaining candidate pipelines, preparing outreach, and keeping interviews and hiring teams organized.",
+        description: "Build candidate pipelines and coordinate the hiring process.",
         icon: Users,
         placement: "@min-[680px]:row-span-2",
       },
       {
-        title: "Get ready to release",
+        title: "Run your release operation",
         intent:
-          "I want to prepare an upcoming release by checking outstanding work, dependencies, and readiness.",
-        description: "Check open changes and put together a release checklist.",
+          "I want an agent team to coordinate our release operation across successive launches, tracking scope, dependencies, readiness, and communication.",
+        description: "Coordinate readiness and communication across every launch.",
         icon: PackageCheck,
       },
       {
-        title: "Source the right products",
+        title: "Run your procurement operation",
         intent:
-          "I want to find suitable products and suppliers by comparing requirements, quotes, and availability.",
-        description: "Compare suppliers, quotes, and inventory in one place.",
+          "I want an agent team to support our procurement operation over time, coordinating sourcing, supplier comparisons, purchasing decisions, and supplier performance.",
+        description: "Compare suppliers, coordinate purchasing, and track performance.",
         icon: ShoppingBag,
-      },
-    ],
-  },
-  {
-    id: "improvement",
-    title: "Improvement",
-    rows: "@min-[680px]:auto-rows-[minmax(164px,auto)]",
-    columns: "@min-[680px]:grid-cols-3",
-    cards: [
-      {
-        title: "Refresh your content",
-        intent:
-          "I want to identify content that needs updating, improve its usefulness, and measure the results.",
-        description: "Update older posts and track their impact on search.",
-        icon: FileText,
-      },
-      {
-        title: "Run a release review",
-        intent:
-          "I want an evidence-based assessment of release readiness using test results, open issues, and recent changes.",
-        description:
-          "Pull together test results, open issues, and recent changes so your team can ship with confidence.",
-        icon: FileCheck2,
-        placement: "@min-[680px]:col-span-2",
-        emphasized: true,
       },
     ],
   },

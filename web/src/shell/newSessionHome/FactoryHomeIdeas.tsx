@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
@@ -11,6 +11,7 @@ export default function FactoryHomeIdeas({
   onChooseIdea: (prompt: string, idea: HomeIdea) => void;
 }) {
   const [activeSection, setActiveSection] = useState(HOME_IDEA_SECTIONS[0].id);
+  const [tabInputMethod, setTabInputMethod] = useState("keyboard");
 
   return (
     <section className="home-factory" aria-labelledby="home-factory-heading">
@@ -30,7 +31,17 @@ export default function FactoryHomeIdeas({
         <HomeAvatarMarquee />
       </div>
       <Tabs value={activeSection} onValueChange={setActiveSection} className="home-ideas">
-        <TabsList variant="pill" aria-label="Project idea categories" className="home-ideas-tabs">
+        <TabsList
+          variant="pill"
+          aria-label="Project idea categories"
+          className="home-ideas-tabs"
+          data-input-method={tabInputMethod}
+          onPointerDownCapture={() => setTabInputMethod("pointer")}
+          onKeyDownCapture={() => setTabInputMethod("keyboard")}
+          onBlurCapture={(event) => {
+            if (!event.currentTarget.contains(event.relatedTarget)) setTabInputMethod("keyboard");
+          }}
+        >
           {HOME_IDEA_SECTIONS.map((section) => (
             <TabsTrigger key={section.id} value={section.id}>
               {section.title}
@@ -45,6 +56,7 @@ export default function FactoryHomeIdeas({
               forceMount
               aria-hidden={section.id !== activeSection}
               className="home-idea-panel @container"
+              style={{ "--home-card-gradient-origin": section.gradientOrigin } as CSSProperties}
             >
               <div
                 ref={(node) => {

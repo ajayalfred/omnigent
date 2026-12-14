@@ -19,8 +19,10 @@
   --home-card-bg: color-mix(in srgb, var(--foreground) 2.5%, var(--background));
   --home-card-hover: color-mix(in srgb, var(--foreground) 4.5%, var(--background));
   --home-card-border: color-mix(in srgb, var(--foreground) 10%, transparent);
-  --home-card-warm: color-mix(in srgb, var(--home-edge-start) 6%, transparent);
-  --home-card-cool: color-mix(in srgb, var(--home-edge-end) 8%, transparent);
+  --home-card-accent: oklch(from var(--primary) clamp(0.8, l, 0.88) min(c, 0.13) h);
+  --home-card-secondary-accent: oklch(from var(--home-card-accent) l c 290);
+  --home-card-warm: color-mix(in srgb, var(--home-card-accent) 28%, transparent);
+  --home-card-cool: color-mix(in srgb, var(--home-card-secondary-accent) 10%, transparent);
   --home-badge-bg: rgb(238 242 255);
   --home-badge-fg: rgb(49 46 129);
   scrollbar-gutter: stable;
@@ -39,8 +41,8 @@
   --home-card-bg: color-mix(in srgb, var(--foreground) 3%, var(--background));
   --home-card-hover: color-mix(in srgb, var(--foreground) 5%, var(--background));
   --home-card-border: color-mix(in srgb, var(--foreground) 8%, transparent);
-  --home-card-warm: color-mix(in srgb, var(--home-edge-start) 6%, transparent);
-  --home-card-cool: color-mix(in srgb, var(--home-edge-end) 10%, transparent);
+  --home-card-warm: color-mix(in srgb, var(--home-card-accent) 8%, transparent);
+  --home-card-cool: color-mix(in srgb, var(--home-card-secondary-accent) 5%, transparent);
   --home-badge-bg: rgb(129 140 248 / 12%);
   --home-badge-fg: rgb(199 210 254);
 }
@@ -206,6 +208,13 @@
 .home-ideas-tabs [data-slot="tabs-trigger"] {
   flex: none;
   padding: 8px 12px;
+  border-color: transparent;
+  outline: none;
+  box-shadow: none;
+}
+
+.home-ideas-tabs[data-input-method="keyboard"] [data-slot="tabs-trigger"]:focus {
+  border-color: var(--ring);
 }
 
 .home-idea-panels {
@@ -259,12 +268,17 @@
   border-color: var(--home-card-border);
   background:
     radial-gradient(
-      ellipse at bottom left,
-      var(--home-card-warm),
-      var(--home-card-cool) 38%,
-      transparent 78%
+      ellipse at var(--home-card-gradient-origin, 0% 100%),
+      var(--home-card-warm) 0%,
+      var(--home-card-cool) 35%,
+      transparent 72%
     ),
     var(--background);
+}
+
+.home-idea-card-featured:hover {
+  background-color: var(--background);
+  border-color: color-mix(in srgb, var(--foreground) 18%, transparent);
 }
 
 .home-idea-card-copy {
