@@ -25,6 +25,8 @@
 // the header + stacked diff.
 
 import { createPortal } from "react-dom";
+import { useWorkspacePanelHeader } from "@/shell/WorkspacePanelHeader";
+import { PullRequestPanelToolbar } from "./PullRequestPanelControls";
 import { useMobilePanelHeaderTarget } from "./MobilePanelDrawer";
 import { PullRequestCommentComposer } from "./PullRequestCommentComposer";
 import { usePullRequestReviewThreads } from "@/hooks/usePullRequestReviewThreads";
@@ -1245,7 +1247,10 @@ export function PullRequestPanel({
    */
   onOpenPullRequest?: (url: string, section?: PullRequestSubtab) => void;
 }) {
-  const mobileHeaderTarget = useMobilePanelHeaderTarget();
+  const drawerHeader = useMobilePanelHeaderTarget();
+  const headerTarget = useWorkspacePanelHeader();
+  const workspaceHeader = active ? headerTarget : null;
+  const mobileHeaderTarget = workspaceHeader ? undefined : drawerHeader;
   const inMobileDrawer = mobileHeaderTarget !== undefined;
   const queryClient = useQueryClient();
   const viewKey = ["pull-request-panel-view", conversationId];
@@ -1526,6 +1531,7 @@ export function PullRequestPanel({
       </div>
     ) : undefined;
   const showTrackingControls = !!associations?.tracking_available && !linkInEmptyState;
+  const detailsShowHeading = !workspaceHeader && !inMobileDrawer && !showTrackingControls;
   // Only the session's owner links, unlinks or changes its PRs; the server refuses anyone else.
   // Without live info (host offline, a selection loading), the session says who owns it.
   const ownerOnlyChanges =
@@ -1622,28 +1628,31 @@ export function PullRequestPanel({
           </div>,
           mobileHeaderTarget.title,
         )}
-      {showTrackingControls ? (
-        !inMobileDrawer && (
-          <div className="flex h-11 shrink-0 items-center gap-2 border-b border-border px-2">
-            {!inMobileDrawer && <PanelTitle showTitle={!showingDetails || prs.length <= 1} />}
-            <div className="ml-auto flex min-w-0 flex-1 items-center gap-2">
-              {prs.length > 1 && showingDetails && (
-                <Button variant="ghost" size="sm" onClick={showPullRequestList}>
-                  <ArrowLeftIcon className="size-3.5" /> All pull requests ({prs.length})
-                </Button>
-              )}
-              <div className="ml-auto flex shrink-0 items-center gap-1">
-                {!inMobileDrawer && headerActions}
-              </div>
-            </div>
-          </div>
-        )
-      ) : !inMobileDrawer && (panelState.kind !== "ready" || handsOffList) ? (
-        <div className="flex h-11 shrink-0 items-center justify-between gap-2 border-b border-border px-2">
-          <PanelTitle showTitle />
-          {refreshButton}
-        </div>
-      ) : null}
+      {!inMobileDrawer &&
+        (workspaceHeader ||
+          showTrackingControls ||
+          panelState.kind !== "ready" ||
+          handsOffList) && (
+          <PullRequestPanelToolbar
+            target={workspaceHeader}
+            title={
+              <PanelTitle showTitle={!showTrackingControls || !showingDetails || prs.length <= 1} />
+            }
+            actions={showTrackingControls ? headerActions : refreshButton}
+          >
+            {showTrackingControls && prs.length > 1 && showingDetails && (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="min-w-0 shrink"
+                onClick={showPullRequestList}
+              >
+                <ArrowLeftIcon className="size-3.5" />
+                <span className="truncate">All pull requests ({prs.length})</span>
+              </Button>
+            )}
+          </PullRequestPanelToolbar>
+        )}
       {canChangeTracking && (linking || update.isError) && (
         <div className="shrink-0 border-b border-border p-2 [&>:first-child]:mt-0">
           {linkControls}
@@ -1724,8 +1733,8 @@ export function PullRequestPanel({
             setActiveTab={setActiveTab}
             storedPr={storesPrs && hostOffline ? selectedPr : undefined}
             notSynced={notSynced && !selectedPr}
-            showHeading={!inMobileDrawer && !showTrackingControls}
-            refreshButton={!inMobileDrawer && !showTrackingControls ? refreshButton : undefined}
+            showHeading={detailsShowHeading}
+            refreshButton={detailsShowHeading ? refreshButton : undefined}
             emptyStateAction={
               associations?.tracking_available && linkInEmptyState && !ownerOnlyChanges ? (
                 <div className="mt-2 w-full max-w-sm">

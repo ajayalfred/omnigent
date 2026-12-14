@@ -11,6 +11,8 @@ import { anchorStartIn } from "./commentAnchoring";
 //   │  - gutter icon → add comment    │                  │
 //   └──────────────────────────────────┴──────────────────┘
 
+import { createPortal } from "react-dom";
+import { useWorkspacePanelHeader } from "@/shell/WorkspacePanelHeader";
 import { DEFAULT_FILES_PANEL_PREFERENCES } from "@/lib/filesPanelPreferences";
 import { FileViewerContext, useWorkspacePaths, type FilePosition } from "./FileViewerContext";
 import {
@@ -311,7 +313,10 @@ const TOOLBAR_MAX_TITLE_PX = 280;
  * the toggle, so either would move the threshold and the toggle would get
  * stuck. The offscreen clone has no such coupling.
  */
-function useToolbarOverflow(actionsKey: string): {
+function useToolbarOverflow(
+  actionsKey: string,
+  headerHost: HTMLElement | null,
+): {
   headerRef: React.RefObject<HTMLDivElement | null>;
   backRef: React.RefObject<HTMLDivElement | null>;
   navRef: React.RefObject<HTMLDivElement | null>;
@@ -366,7 +371,7 @@ function useToolbarOverflow(actionsKey: string): {
     const ro = new ResizeObserver(evaluate);
     ro.observe(header);
     return () => ro.disconnect();
-  }, [actionsKey]);
+  }, [actionsKey, headerHost]);
 
   return {
     headerRef,
@@ -499,6 +504,42 @@ export function FileViewer(props: FileViewerProps) {
   );
 }
 
+function FileViewerToolbar({
+  headerRef,
+  host,
+  besideSidebar,
+  hidden,
+  children,
+}: {
+  headerRef: React.RefObject<HTMLDivElement | null>;
+  host: HTMLElement | null;
+  besideSidebar: boolean;
+  hidden: boolean;
+  children: ReactNode;
+}) {
+  const toolbar = (
+    <div
+      ref={headerRef}
+      hidden={hidden}
+      style={hidden ? { display: "none" } : undefined}
+      className={
+        host
+          ? "flex min-w-0 flex-1 items-center gap-1"
+          : besideSidebar
+            ? cn(
+                WORKSPACE_TOOLBAR_CLASS,
+                "min-w-0 justify-between gap-2",
+                WORKSPACE_SIDEBAR_LAYOUT.toolbar,
+              )
+            : "flex min-w-0 shrink-0 items-center justify-between gap-2 border-b border-border px-4 py-3"
+      }
+    >
+      {children}
+    </div>
+  );
+  return host ? createPortal(toolbar, host) : toolbar;
+}
+
 /** Beside a sidebar, the banner and content share the grid cell next to it; elsewhere, no wrapper. */
 function BesideSidebarContent({ beside, children }: { beside: boolean; children: ReactNode }) {
   if (!beside) return children;
@@ -544,6 +585,7 @@ function FileViewerBody({
   onCommentsOpenChange,
   sort = DEFAULT_FILES_PANEL_PREFERENCES.sort,
 }: FileViewerProps) {
+  const headerHost = useWorkspacePanelHeader();
   // null = single-user mode (no enforcement); undefined = prop not provided (treat as unrestricted).
   // LEVEL_EDIT = 2; levels below 2 are read-only.
   const project = useProjectFileScope(conversationId);
@@ -1641,7 +1683,8 @@ function FileViewerBody({
       const root = viewerRootRef.current;
       const target = e.target;
       if (root !== null && target instanceof Node) {
-        viewerIsActiveSurfaceRef.current = root.contains(target);
+        viewerIsActiveSurfaceRef.current =
+          root.contains(target) || headerHost?.contains(target) === true;
         setViewerIsActiveSurface(viewerIsActiveSurfaceRef.current);
       }
     };
@@ -1651,7 +1694,7 @@ function FileViewerBody({
       window.removeEventListener("mousedown", track, true);
       window.removeEventListener("focusin", track, true);
     };
-  }, [open]);
+  }, [open, headerHost]);
   useEffect(() => {
     if (!open || !isMonacoFindSurface) return;
     const handler = (e: KeyboardEvent) => {
@@ -2153,6 +2196,7 @@ function FileViewerBody({
       `trailing:${toolbarTrailing !== undefined}`,
       `path:${path}`,
     ].join("|"),
+    headerHost,
   );
 
   // A link row opens with the popup fallback; a disabled row keeps its reason readable.
@@ -2305,19 +2349,11 @@ function FileViewerBody({
 
   const innerContent = (
     <>
-      <div
-        ref={toolbarHeaderRef}
+      <FileViewerToolbar
+        headerRef={toolbarHeaderRef}
+        host={headerHost}
+        besideSidebar={besideSidebar}
         hidden={!!project?.readRefusalError}
-        style={project?.readRefusalError ? { display: "none" } : undefined}
-        className={
-          besideSidebar
-            ? cn(
-                WORKSPACE_TOOLBAR_CLASS,
-                "min-w-0 justify-between gap-2",
-                WORKSPACE_SIDEBAR_LAYOUT.toolbar,
-              )
-            : "flex min-w-0 shrink-0 items-center justify-between gap-2 border-b border-border px-4 py-3"
-        }
       >
         <div className="flex min-w-0 flex-1 items-center gap-2">
           {toolbarLeading}
@@ -2413,7 +2449,7 @@ function FileViewerBody({
           )}
         </div>
         <div
-          className="relative flex min-w-0 items-center justify-end gap-1"
+          className="relative ml-auto flex min-w-0 items-center justify-end gap-1"
           data-testid="FILESTOOLBAR"
         >
           {/* Auto-save status chip (replaces the editor's old Save button).
@@ -2554,7 +2590,7 @@ function FileViewerBody({
             {path}
           </span>
         </div>
-      </div>
+      </FileViewerToolbar>
 
       <BesideSidebarContent beside={besideSidebar}>
         {fileQuery.isRefetchError && !isDeletedFile && (

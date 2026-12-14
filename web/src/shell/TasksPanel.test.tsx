@@ -34,6 +34,7 @@ import {
 } from "@/store/sessionTasksActions";
 import { journalEntry, journalPlan } from "@/test/journalFixtures";
 import { conversation, conversationPage } from "@/test/sidebarMockHelpers";
+import { WorkspacePanelHeaderContext } from "./WorkspacePanelHeader";
 import { TasksPanel, type TaskMenuAction } from "./TasksPanel";
 
 // The graph has its own tests (React Flow runs out of memory in jsdom); here the
@@ -1031,6 +1032,29 @@ describe("TasksPanel", () => {
     // The name is the heading, level with "Updated …"; the tab already says Tasks.
     expect(screen.getByRole("heading", { name: "Cut GET /orders p95 by 20%" })).toBeTruthy();
     expect(screen.queryByRole("heading", { name: "Tasks" })).toBeNull();
+  });
+
+  it("moves the plan timestamp and available actions into the workspace header", async () => {
+    showJournal([journalPlan(0, ["baseline"])]);
+    const header = document.createElement("div");
+    const { container } = render(
+      <WorkspacePanelHeaderContext.Provider value={header}>
+        <TasksPanel conversationId="conv" active />
+      </WorkspacePanelHeaderContext.Provider>,
+      { wrapper: MemoryRouter },
+    );
+
+    expect(within(container).getByRole("heading", { name: "The plan" })).toBeVisible();
+    expect(within(container).getByTestId("tasks-summary")).toHaveTextContent("0 of 1 finished");
+    expect(within(container).queryByText(/^Updated/)).toBeNull();
+    expect(within(container).queryByTestId("tasks-plan-graph")).toBeNull();
+    expect(within(header).getByText(/^Updated/)).toBeTruthy();
+    expect(within(header).queryByRole("button", { name: "Plan actions" })).toBeNull();
+    fireEvent.click(within(header).getByRole("button", { name: "View the plan on the graph" }));
+    expect(await screen.findByTestId("workflow-graph-overlay")).toHaveAttribute(
+      "data-title",
+      "The plan",
+    );
   });
 
   it("opens the plan on its graph, with where each task stands and its ⋯ action", async () => {

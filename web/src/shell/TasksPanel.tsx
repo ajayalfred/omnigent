@@ -12,6 +12,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { createPortal } from "react-dom";
 import {
   CheckIcon,
   ChevronRightIcon,
@@ -80,6 +81,7 @@ import { readTaskActivity, taskMarkerId, taskMarkerTarget } from "@/lib/taskActi
 import { cn } from "@/lib/utils";
 import type { TaskAction } from "@/lib/workflow";
 import { PlanRunButton } from "@/shell/PlanRunButton";
+import { useWorkspacePanelHeader } from "@/shell/WorkspacePanelHeader";
 import { useSessionTasksActions } from "@/store/sessionTasksActions";
 
 /** About a second of frames for a requested task's row to appear before giving up. */
@@ -1003,6 +1005,7 @@ function TasksHeader({
   /** Opens the plan on its graph; absent without a plan, which says what waits on what. */
   onOpenGraph?: () => void;
 }) {
+  const header = useWorkspacePanelHeader();
   const tally = planTally(progress);
   const updatedAt = Math.max(
     plan?.created_at ?? 0,
@@ -1018,6 +1021,82 @@ function TasksHeader({
   const name = planName(plan);
   // Save opens the composer's dialog once this menu has closed, so the dialog keeps focus.
   const saveAfterCloseRef = useRef(false);
+  const updated = updatedAt > 0 && (
+    <span className={cn("text-sm text-muted-foreground", header && "min-w-0 truncate")}>
+      Updated <Ago seconds={updatedAt} />
+    </span>
+  );
+  const actions = (
+    <span className="ml-auto flex shrink-0 items-center gap-1 empty:hidden">
+      {stopping ? (
+        <PlanRunButton control="stopping" size="icon-xs" className="self-center" />
+      ) : onStop ? (
+        <PlanRunButton control="stop" size="icon-xs" className="self-center" onClick={onStop} />
+      ) : (
+        onContinuePlan &&
+        paused && (
+          <PlanRunButton
+            control="play"
+            size="icon-xs"
+            className="self-center"
+            onClick={onContinuePlan}
+          />
+        )
+      )}
+      {onOpenGraph && (
+        <Button
+          variant="ghost"
+          size="icon-xs"
+          aria-label="View the plan on the graph"
+          title="View the plan on the graph"
+          className="shrink-0 self-center text-muted-foreground"
+          data-testid="tasks-plan-graph"
+          onClick={onOpenGraph}
+        >
+          <FullscreenIcon />
+        </Button>
+      )}
+      {onSaveWorkflow && (
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button
+              variant="ghost"
+              size="icon-xs"
+              aria-label="Plan actions"
+              className="shrink-0 self-center text-muted-foreground"
+              data-testid="tasks-plan-menu"
+            >
+              <EllipsisIcon className="size-3.5" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent
+            align="end"
+            onCloseAutoFocus={(event) => {
+              if (!saveAfterCloseRef.current) return;
+              saveAfterCloseRef.current = false;
+              event.preventDefault();
+              requestAnimationFrame(() => onSaveWorkflow());
+            }}
+          >
+            <SessionActionMenuItem
+              data-testid="tasks-save-workflow"
+              disabledReason={
+                workflowId
+                  ? "Already saved as a workflow. Open the workflow to edit it."
+                  : undefined
+              }
+              onSelect={() => {
+                saveAfterCloseRef.current = true;
+              }}
+            >
+              <WorkflowIcon className="size-3.5" />
+              Save as workflow…
+            </SessionActionMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )}
+    </span>
+  );
   return (
     <header
       className={cn(
@@ -1028,7 +1107,16 @@ function TasksHeader({
     >
       <div className="flex flex-col gap-0.5">
         {/* The tab already says Tasks, so the plan's name is the heading. */}
-        {(name || updatedAt > 0) && (
+        {header &&
+          (name || updatedAt > 0) &&
+          createPortal(
+            <>
+              {updated}
+              {actions}
+            </>,
+            header,
+          )}
+        {(name || (!header && updatedAt > 0)) && (
           <div className="flex items-baseline justify-between gap-3">
             {name && (
               // The chip follows the name, and wraps under it when the panel is narrow.
@@ -1042,88 +1130,15 @@ function TasksHeader({
                 {workflowId && <WorkflowChip workflowId={workflowId} />}
               </div>
             )}
-            <span className="ml-auto flex shrink-0 items-center gap-1">
-              {updatedAt > 0 && (
-                <span className="text-sm text-muted-foreground">
-                  Updated <Ago seconds={updatedAt} />
-                </span>
-              )}
-              {stopping ? (
-                <PlanRunButton control="stopping" size="icon-xs" className="self-center" />
-              ) : onStop ? (
-                <PlanRunButton
-                  control="stop"
-                  size="icon-xs"
-                  className="self-center"
-                  onClick={onStop}
-                />
-              ) : (
-                onContinuePlan &&
-                paused && (
-                  <PlanRunButton
-                    control="play"
-                    size="icon-xs"
-                    className="self-center"
-                    onClick={onContinuePlan}
-                  />
-                )
-              )}
-              {onOpenGraph && (
-                <Button
-                  variant="ghost"
-                  size="icon-xs"
-                  aria-label="View the plan on the graph"
-                  title="View the plan on the graph"
-                  className="shrink-0 self-center text-muted-foreground"
-                  data-testid="tasks-plan-graph"
-                  onClick={onOpenGraph}
-                >
-                  <FullscreenIcon />
-                </Button>
-              )}
-              {onSaveWorkflow && (
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button
-                      variant="ghost"
-                      size="icon-xs"
-                      aria-label="Plan actions"
-                      className="shrink-0 self-center text-muted-foreground"
-                      data-testid="tasks-plan-menu"
-                    >
-                      <EllipsisIcon className="size-3.5" />
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent
-                    align="end"
-                    onCloseAutoFocus={(event) => {
-                      if (!saveAfterCloseRef.current) return;
-                      saveAfterCloseRef.current = false;
-                      event.preventDefault();
-                      requestAnimationFrame(() => onSaveWorkflow());
-                    }}
-                  >
-                    <SessionActionMenuItem
-                      data-testid="tasks-save-workflow"
-                      disabledReason={
-                        workflowId
-                          ? "Already saved as a workflow. Open the workflow to edit it."
-                          : undefined
-                      }
-                      onSelect={() => {
-                        saveAfterCloseRef.current = true;
-                      }}
-                    >
-                      <WorkflowIcon className="size-3.5" />
-                      Save as workflow…
-                    </SessionActionMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              )}
-            </span>
+            {!header && (
+              <span className="ml-auto flex shrink-0 items-center gap-1">
+                {updated}
+                {actions}
+              </span>
+            )}
           </div>
         )}
-        {!name && <h3 className="sr-only">Tasks</h3>}
+        {!header && !name && <h3 className="sr-only">Tasks</h3>}
         <p className="flex flex-wrap items-baseline gap-x-1.5 text-ui leading-6">
           <span className="font-medium" data-testid="tasks-summary">
             {allDone

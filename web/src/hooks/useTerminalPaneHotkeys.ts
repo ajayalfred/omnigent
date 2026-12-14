@@ -109,6 +109,8 @@ export interface TerminalPaneHotkeysOptions {
   actions: PaneCommands;
   /** The element holding the panes, which scopes the keys and gives the aspect. */
   panesRef: RefObject<HTMLElement | null>;
+  /** The workspace header holding a lone shell's toolbar, when shown there. */
+  toolbarHost?: HTMLElement | null;
   /** Where the panes' focus is and how it moves; their DOM focus under ``panesRef`` by default. */
   paneFocus?: PaneFocus;
   /** The name a pane's row shows, for Move pane's spots; the pane key otherwise. */
@@ -212,6 +214,7 @@ export function useTerminalPaneHotkeys({
   defaultForPalette = false,
   actions,
   panesRef,
+  toolbarHost,
   paneFocus,
   paneName,
 }: TerminalPaneHotkeysOptions): (paneKey: string) => SplitPaneCommands | null {
@@ -482,7 +485,9 @@ export function useTerminalPaneHotkeys({
         keywords: ["pane", "toolbar", "buttons", "title", "keyboard"],
         availability: availability(targetKey !== null),
         movesFocus: true,
-        run: runRef.current.onCommandPane((paneKey) => showPaneToolbar(panesRef.current, paneKey)),
+        run: runRef.current.onCommandPane((paneKey) =>
+          showPaneToolbar(toolbarHost ?? panesRef.current, paneKey),
+        ),
       },
     ];
     if (moveAvailability !== null) {
@@ -497,7 +502,7 @@ export function useTerminalPaneHotkeys({
     return list;
     // signature stands for the availability and labels the rows show.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [signature, target, focus, moveSource, panesRef]);
+  }, [signature, target, focus, moveSource, panesRef, toolbarHost]);
   usePaletteCommands(`panes:${target.id}`, PANE_COMMANDS_HEADING, commands);
 
   // A pane's own commands for its row's menu, read as the row renders; each checks again that

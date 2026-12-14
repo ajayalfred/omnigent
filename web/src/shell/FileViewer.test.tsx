@@ -34,6 +34,7 @@ import { FALLBACK_SERVER_INFO } from "@/lib/capabilities";
 import { CapabilitiesProvider } from "@/lib/CapabilitiesContext";
 import type { Comment } from "@/hooks/useComments";
 import { isFilePositionPending } from "./filePositionState";
+import { WorkspacePanelHeaderContext } from "./WorkspacePanelHeader";
 import { pendingWorkItems } from "@/lib/pendingWork";
 import { registerFindSurface } from "@/lib/findRouting";
 import { unloadBlocked } from "@/test/unloadBlocked";
@@ -3215,6 +3216,28 @@ describe("FileViewer Cmd+F opens find on Monaco surfaces", () => {
     expect(searchOpenOf("code-viewer")).toBe("false");
     fireEvent.keyDown(window, { key: "f", metaKey: true });
     expect(searchOpenOf("code-viewer")).toBe("true");
+  });
+
+  it("measures the shared header when it appears and keeps file shortcuts there", () => {
+    const host = render(<div data-testid="header-slot" />).getByTestId("header-slot");
+    const viewer = viewerTree({ open: true, frameless: true, path: "file1.py" });
+    const page = (target: HTMLElement | null) => (
+      <WorkspacePanelHeaderContext.Provider value={target}>
+        {viewer}
+      </WorkspacePanelHeaderContext.Provider>
+    );
+    const { rerender } = render(page(null));
+    expect(screen.queryByRole("button", { name: "More actions" })).toBeNull();
+    installCollapsedToolbar();
+    rerender(page(host));
+    const overflow = within(host).getByRole("button", { name: "More actions" });
+    expect(within(screen.getByTestId("file-viewer")).queryByTestId("FILESTOOLBAR")).toBeNull();
+    fireEvent.mouseDown(overflow);
+    fireEvent.keyDown(window, { key: "f", metaKey: true });
+    expect(searchOpenOf("code-viewer")).toBe("true");
+    rerender(page(null));
+    expect(host).toBeEmptyDOMElement();
+    expect(within(screen.getByTestId("file-viewer")).getByTestId("FILESTOOLBAR")).toBeVisible();
   });
 
   it("opens find on the code surface with Ctrl+F (Windows/Linux)", () => {

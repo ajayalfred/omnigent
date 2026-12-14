@@ -1,6 +1,6 @@
 import type * as UseChildSessionsModule from "@/hooks/useChildSessions";
 
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { type ChildSessionInfo, useChildSessions } from "@/hooks/useChildSessions";
@@ -15,6 +15,7 @@ import {
   type TreeNode,
 } from "./subagentGraphLayout";
 import { activityDotClassName, childStatus, sessionStatus } from "./subagentStatus";
+import { WorkspacePanelHeaderContext } from "./WorkspacePanelHeader";
 import { SubagentsPanel } from "./SubagentsPanel";
 
 // ---------------------------------------------------------------------------
@@ -661,9 +662,17 @@ describe("SubagentsPanel view-mode toggle", () => {
       ],
     });
 
-    renderPanel();
-
-    fireEvent.click(screen.getByTestId("view-mode-graph"));
+    const header = document.createElement("div");
+    render(
+      <MemoryRouter>
+        <WorkspacePanelHeaderContext.Provider value={header}>
+          <SubagentsPanel conversationId="conv_root" rootSessionId="conv_root" />
+        </WorkspacePanelHeaderContext.Provider>
+      </MemoryRouter>,
+    );
+    expect(screen.queryByRole("heading", { name: "Agents" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Graph view" })).toBeNull();
+    fireEvent.click(within(header).getByRole("button", { name: "Graph view" }));
 
     await waitFor(() => {
       expect(screen.getByTestId("subagents-graph-view")).toBeInTheDocument();

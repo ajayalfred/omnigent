@@ -4,6 +4,7 @@
 // commands, keys and menus as the main view's panes.
 
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { createPortal } from "react-dom";
 
 import { useTerminalPaneHotkeys } from "@/hooks/useTerminalPaneHotkeys";
 import { terminalDisplayLabel, terminalTabKey, useTerminals } from "@/hooks/useTerminals";
@@ -16,6 +17,7 @@ import {
   type TerminalGroup,
 } from "@/lib/terminalGroups";
 
+import { useWorkspacePanelHeader } from "@/shell/WorkspacePanelHeader";
 import { MissingTerminalPane } from "./MissingTerminalPane";
 import { usePanesSplitsAllowed } from "./panesViewGate";
 import { PaneCloseDialog } from "./PaneCloseDialog";
@@ -25,6 +27,7 @@ import { domCellSizing } from "./paneSizing";
 import { giveNextPaneTheKeyboard } from "./paneShellClose";
 import { clearPaneStartFailure, isFailedPaneStart } from "./paneStartFailures";
 import { type SessionPaneMenu, sessionPaneStrip } from "./paneStrip/paneMenu";
+import { ShellHeaderActions } from "./paneStrip/PaneTitleStrip";
 import { sidebarTargetFor } from "./sidebarSplitTarget";
 import { shownPanesOf, SplitPanesLayout, useSplitPaneFocusGuards } from "./SplitPanesLayout";
 import { focusSplitPane } from "./splitTargetActions";
@@ -138,6 +141,8 @@ export function SidebarTerminalPanes({
         : storedSplit,
     [storedSplit, focusedMember],
   );
+  const header = useWorkspacePanelHeader();
+  const shellHeader = visible && shownKey !== null && !split ? header : null;
   const panesRef = useRef<HTMLDivElement>(null);
 
   // Saved groups follow: the main view's terminals leave them, and a shell that has ended goes.
@@ -238,6 +243,7 @@ export function SidebarTerminalPanes({
     actions,
     panesRef,
     paneName,
+    toolbarHost: shellHeader,
   });
   const zoomedKey = useZoomedPaneKey(target, split);
   const { takeConnectFocus, focusStillHere } = useSplitPaneFocusGuards({
@@ -298,6 +304,16 @@ export function SidebarTerminalPanes({
           commands: () => paneCommands(paneKey),
         }
       : undefined;
+  const stripForShell = (paneKey: string) => {
+    if (mainOwned.has(paneKey)) return null;
+    const terminal = terminals.find((t) => terminalTabKey(t) === paneKey);
+    return terminal
+      ? sessionPaneStrip(terminalDisplayLabel(terminal), paneMenuFor(paneKey), {
+          focus: () => requestPaneFocus(paneKey),
+        })
+      : null;
+  };
+  const headerPane = shellHeader && shownKey !== null ? stripForShell(shownKey) : null;
   // Where the host floats its panes, a split's panes are cards on the backdrop, as in the main
   // view; a lone shell stays flush in the sidebar's card. Told before paint, so the two cards never show together.
   const carded = floatingCards && shownPanesOf(split, shownKey).length > 1;
@@ -323,6 +339,10 @@ export function SidebarTerminalPanes({
       )}
       {...{ [TERMINAL_FOCUS_SURFACE_ATTRIBUTE]: terminalFocusSurfaceId(conversationId, "rail") }}
     >
+      {shellHeader &&
+        headerPane &&
+        shownKey !== null &&
+        createPortal(<ShellHeaderActions paneKey={shownKey} pane={headerPane} />, shellHeader)}
       <SplitPanesLayout
         conversationId={conversationId}
         split={split}
@@ -353,17 +373,7 @@ export function SidebarTerminalPanes({
             : undefined
         }
         refocusPane={requestPaneFocus}
-        strip={{
-          paneOf: (paneKey) => {
-            if (mainOwned.has(paneKey)) return null;
-            const terminal = terminals.find((t) => terminalTabKey(t) === paneKey);
-            return terminal
-              ? sessionPaneStrip(terminalDisplayLabel(terminal), paneMenuFor(paneKey), {
-                  focus: () => requestPaneFocus(paneKey),
-                })
-              : null;
-          },
-        }}
+        strip={shellHeader ? undefined : { paneOf: stripForShell }}
         renderPane={(paneKey, focused, shown) => {
           if (mainOwned.has(paneKey)) {
             return shown ? (

@@ -239,11 +239,11 @@ export function FilesPageTree({
     if (focusFilterToken > 0) filterInput.current?.focus();
   }, [focusFilterToken]);
   // Closing the filter takes away the field that had focus, so focus goes to the ⋯ it came from.
-  const root = useRef<HTMLDivElement>(null);
+  const headerRef = useRef<HTMLDivElement>(null);
   const [focusToggleToken, setFocusToggleToken] = useState(0);
   useEffect(() => {
     if (focusToggleToken === 0) return;
-    root.current?.querySelector<HTMLElement>("[data-tree-options-trigger]")?.focus();
+    headerRef.current?.querySelector<HTMLElement>("[data-tree-options-trigger]")?.focus();
   }, [focusToggleToken]);
   const closeFilter = () => {
     filters.clear();
@@ -365,7 +365,7 @@ export function FilesPageTree({
   }, [pendingReveal, emptyListing]);
   const dark = useResolvedThemeMode() === "dark";
   const treeArea = useRef<HTMLDivElement>(null);
-  useFocusTreeAfterRootChange(treeArea, location);
+  useFocusTreeAfterRootChange(treeArea, headerRef, location);
 
   const fileFinderAvailable = useFileFinderAvailable(conversationId);
   const goToFileKeys = shortcutKeys("palette.files");
@@ -377,6 +377,7 @@ export function FilesPageTree({
 
   const header = (
     <div
+      ref={headerRef}
       className="flex h-8 shrink-0 items-center gap-0.5 border-b border-border pr-1 pl-3"
       data-testid="files-page-tree-header"
     >
@@ -403,55 +404,57 @@ export function FilesPageTree({
           ))}
         </ContextMenuContent>
       </ContextMenu>
-      {away ? (
+      <div className="ml-auto flex shrink-0 items-center gap-0.5">
+        {away ? (
+          <HeaderButton
+            label={BACK_TO_WORKING_FOLDER_LABEL}
+            tooltip={BACK_TO_WORKING_FOLDER_LABEL}
+            onClick={() => showTreeRoot(conversationId, null)}
+          >
+            <FolderDotIcon />
+          </HeaderButton>
+        ) : null}
         <HeaderButton
-          label={BACK_TO_WORKING_FOLDER_LABEL}
-          tooltip={BACK_TO_WORKING_FOLDER_LABEL}
-          onClick={() => showTreeRoot(conversationId, null)}
+          label={REVEAL_ACTIVE_FILE_LABEL}
+          tooltip={
+            reveal.plan.availability.available
+              ? REVEAL_ACTIVE_FILE_LABEL
+              : (reveal.plan.availability.reason ?? REVEAL_ACTIVE_FILE_LABEL)
+          }
+          disabled={!reveal.plan.availability.available}
+          onClick={reveal.revealActiveFile}
         >
-          <FolderDotIcon />
+          <LocateFixedIcon />
         </HeaderButton>
-      ) : null}
-      <HeaderButton
-        label={REVEAL_ACTIVE_FILE_LABEL}
-        tooltip={
-          reveal.plan.availability.available
-            ? REVEAL_ACTIVE_FILE_LABEL
-            : (reveal.plan.availability.reason ?? REVEAL_ACTIVE_FILE_LABEL)
-        }
-        disabled={!reveal.plan.availability.available}
-        onClick={reveal.revealActiveFile}
-      >
-        <LocateFixedIcon />
-      </HeaderButton>
-      <HeaderButton
-        label={GO_TO_FILE_LABEL}
-        tooltip={fileFinderAvailable ? GO_TO_FILE_LABEL : GO_TO_FILE_UNAVAILABLE}
-        disabled={!fileFinderAvailable}
-        shortcut={fileFinderAvailable ? goToFileKeys : undefined}
-        ariaKeyShortcuts={shortcutAriaKeys("palette.files")}
-        onClick={() => goToFile()}
-        // A letter typed on it starts the finder's query with that letter.
-        onKeyDown={(event) => {
-          if (!fileFinderAvailable || event.key.length !== 1 || event.key === " ") return;
-          if (event.metaKey || event.ctrlKey || event.altKey) return;
-          event.preventDefault();
-          goToFile(event.key);
-        }}
-      >
-        <SearchIcon />
-      </HeaderButton>
-      <FilesTreeOptionsMenu
-        sort={sort}
-        onSortChange={onSortChange}
-        showHidden={showHidden}
-        onShowHiddenChange={onShowHiddenChange}
-        showIgnored={showIgnored}
-        onShowIgnoredChange={onShowIgnoredChange}
-        filtering={summary.active}
-        onFilter={() => (filterOpen ? filterInput.current?.focus() : openFilter())}
-        folderActions={folderActions}
-      />
+        <HeaderButton
+          label={GO_TO_FILE_LABEL}
+          tooltip={fileFinderAvailable ? GO_TO_FILE_LABEL : GO_TO_FILE_UNAVAILABLE}
+          disabled={!fileFinderAvailable}
+          shortcut={fileFinderAvailable ? goToFileKeys : undefined}
+          ariaKeyShortcuts={shortcutAriaKeys("palette.files")}
+          onClick={() => goToFile()}
+          // A letter typed on it starts the finder's query with that letter.
+          onKeyDown={(event) => {
+            if (!fileFinderAvailable || event.key.length !== 1 || event.key === " ") return;
+            if (event.metaKey || event.ctrlKey || event.altKey) return;
+            event.preventDefault();
+            goToFile(event.key);
+          }}
+        >
+          <SearchIcon />
+        </HeaderButton>
+        <FilesTreeOptionsMenu
+          sort={sort}
+          onSortChange={onSortChange}
+          showHidden={showHidden}
+          onShowHiddenChange={onShowHiddenChange}
+          showIgnored={showIgnored}
+          onShowIgnoredChange={onShowIgnoredChange}
+          filtering={summary.active}
+          onFilter={() => (filterOpen ? filterInput.current?.focus() : openFilter())}
+          folderActions={folderActions}
+        />
+      </div>
     </div>
   );
 
@@ -636,7 +639,7 @@ export function FilesPageTree({
   );
 
   return (
-    <div ref={root} className="flex min-h-0 flex-1 flex-col">
+    <div className="flex min-h-0 flex-1 flex-col">
       {header}
       {filterOpen ? (
         <FilesTreeFilterBar filters={filters} inputRef={filterInput} onClose={closeFilter} />
@@ -677,7 +680,11 @@ function focusTreeRow(area: HTMLElement | null, stillWanted: () => boolean): () 
  * After the tree moves to another root, focus that was in it, or left with the
  * control that moved it (Back in the header), lands on the new tree's current row.
  */
-function useFocusTreeAfterRootChange(area: RefObject<HTMLDivElement | null>, location: string) {
+function useFocusTreeAfterRootChange(
+  area: RefObject<HTMLDivElement | null>,
+  header: RefObject<HTMLDivElement | null>,
+  location: string,
+) {
   const shown = useRef(location);
   useEffect(() => {
     if (shown.current === location) return;
@@ -687,7 +694,10 @@ function useFocusTreeAfterRootChange(area: RefObject<HTMLDivElement | null>, loc
       const focused = document.activeElement;
       if (!focused || focused === document.body) return true;
       // Typing in the filter keeps its focus.
-      return page?.contains(focused) === true && !(focused instanceof HTMLInputElement);
+      return (
+        (page?.contains(focused) === true || header.current?.contains(focused) === true) &&
+        !(focused instanceof HTMLInputElement)
+      );
     });
-  }, [area, location]);
+  }, [area, header, location]);
 }

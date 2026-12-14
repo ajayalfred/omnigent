@@ -430,9 +430,8 @@ export function PaneTitleStrip({
           ) : null}
           <PaneStripActions
             pane={pane}
-            layout={layout}
+            actionLimit={actionsShown ? layout.actions : 0}
             zoomed={zoomed}
-            actionsShown={actionsShown}
           />
           {pane.viewToggleHostRef ? (
             // The chat pane's own switch between its chat and its terminal, at the row's end, so
@@ -644,25 +643,38 @@ function PaneMoveMenuItems({
   ));
 }
 
+/** A lone shell's split controls, beside its resource tab in the workspace header. */
+export function ShellHeaderActions({ paneKey, pane }: { paneKey: string; pane: PaneStripPane }) {
+  if (!pane.commands?.splitRight && !pane.commands?.splitDown) return null;
+  return (
+    <PaneStripMenu pane={pane} zoomed={false}>
+      <Toolbar
+        aria-label={`${pane.name} pane`}
+        {...{ [PANE_TOOLBAR_ATTRIBUTE]: paneKey }}
+        className="ml-auto flex shrink-0 items-center gap-1"
+        onKeyDown={(event) => returnFromPaneToolbar(event, pane.focus)}
+      >
+        <PaneStripActions pane={pane} zoomed={false} />
+      </Toolbar>
+    </PaneStripMenu>
+  );
+}
+
 /**
  * A pane's action buttons: Restore while maximized, then on the active or hovered pane its Split
  * Right, Split down, Maximize and Close as the row has room.
  */
 function PaneStripActions({
   pane,
-  layout,
+  actionLimit,
   zoomed,
-  actionsShown,
 }: {
   pane: PaneStripPane;
-  layout: PaneStripLayout;
+  actionLimit?: number;
   zoomed: boolean;
-  actionsShown: boolean;
 }) {
   const { commands } = pane;
-  const shownActions = actionsShown
-    ? availableActions(commands, zoomed).slice(0, layout.actions)
-    : [];
+  const shownActions = availableActions(commands, zoomed).slice(0, actionLimit);
   // Pressed from the keyboard, a button hands its pane the keyboard as the row's menu does.
   const run =
     (command: (() => void) | undefined, handoff: PaneToolbarHandoff) =>

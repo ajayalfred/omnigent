@@ -1049,9 +1049,14 @@ describe("AppShell header", () => {
     expect(getSessionSlimMock).not.toHaveBeenCalledWith("conv_manager");
   });
 
-  it.each([1, 3, 4])(
-    "renders authorized Factory data and cache updates for an off-window Lead (access=%s)",
-    async (permissionLevel) => {
+  it.each([
+    { permissionLevel: 1, role: "Lead" },
+    { permissionLevel: 3, role: "Lead" },
+    { permissionLevel: 4, role: "Lead" },
+    { permissionLevel: 4, role: "Designer" },
+  ])(
+    "renders authorized Factory data and cache updates for an off-window $role (access=$permissionLevel)",
+    async ({ permissionLevel, role }) => {
       const projectId = "0123456789abcdef0123456789abcdef";
       let projectName = "Example Factory";
       const projectReads: string[] = [];
@@ -1089,13 +1094,14 @@ describe("AppShell header", () => {
       mockConversations([]);
       useSessionMock.mockReturnValue({
         session: {
-          id: "lead-session",
-          title: "Lead",
+          id: "role-session",
+          title: role,
           projectId,
           permissionLevel,
           labels: {
             [PROJECT_LABEL_KEY]: "Old Factory",
-            "omnigent.project_identity_id": "00000000000000000000000000000001",
+            "omnigent.project_identity_id":
+              role === "Lead" ? "00000000000000000000000000000001" : "designer",
           },
           parentSessionId: null,
           items: [],
@@ -1104,12 +1110,18 @@ describe("AppShell header", () => {
         isLoading: false,
         error: null,
       });
-      const shell = renderShell("/c/lead-session", serverInfo({ factory_available: true }), {
+      const shell = renderShell("/c/role-session", serverInfo({ factory_available: true }), {
         rerenderable: true,
         seedQueryClient: (client) => {
           client.setQueryData(factoryKeys.settings(projectId), { enabled: true });
           client.setQueryData(factoryKeys.identities(projectId), {
-            data: [{ id: "orchestrator", name: "Lead" }],
+            data: [
+              {
+                id: role === "Lead" ? "orchestrator" : "designer",
+                name: role,
+                is_lead: role === "Lead",
+              },
+            ],
           });
           if (permissionLevel === 1)
             client.setQueryData(projectByIdKey(projectId), {
@@ -1126,10 +1138,11 @@ describe("AppShell header", () => {
       if (permissionLevel === 3) expect(projectReads).toHaveLength(1);
       if (permissionLevel === 4)
         expect(within(breadcrumb).getByTestId("project-icon")).toHaveTextContent("🚀");
-      else expect(screen.getByLabelText(`Project: ${projectName}`)).toHaveClass("opacity-100");
-      expect(breadcrumb).toHaveTextContent("Example Factory/Lead");
+      expect(breadcrumb).toHaveTextContent(`Example Factory/${role}`);
       expect(screen.queryByTestId("header-project-tag")).not.toBeInTheDocument();
-      expect(within(breadcrumb).getByText("Example Factory").closest("button, a")).toBeNull();
+      expect(
+        within(breadcrumb).getByRole("link", { name: `Project: ${projectName}` }),
+      ).toHaveAttribute("href", `/projects/Example%20Factory?projectId=${projectId}`);
 
       projectName = "Renamed Factory";
       if (permissionLevel !== 4)
@@ -1141,7 +1154,9 @@ describe("AppShell header", () => {
           }),
         );
       fireEvent.click(screen.getByTestId("rerender-shell"));
-      expect(within(breadcrumb).getByText(projectName)).toBeInTheDocument();
+      expect(
+        within(breadcrumb).getByRole("link", { name: `Project: ${projectName}` }),
+      ).toHaveAttribute("href", `/projects/Renamed%20Factory?projectId=${projectId}`);
       expect(within(breadcrumb).queryByText("Old Factory")).not.toBeInTheDocument();
       if (permissionLevel !== 4) {
         const originalFetch = globalThis.fetch;
@@ -4219,14 +4234,17 @@ describe("Right workspace card visibility", () => {
       renderShell("/c/conv_tasks", serverInfo());
 
       await tasksSettled();
+      const strip = within(screen.getByRole("toolbar", { name: "Session tools" }));
+      const changes = strip.getByRole("button", { name: "Changes" });
       if (expectOpen) {
         expect(workspaceRail()).toBeInTheDocument();
       } else {
         expect(workspaceRail()).toBeNull();
-        fireEvent.click(screen.getByRole("button", { name: "Expand right panel" }));
+        expect(screen.queryByRole("button", { name: "Expand right panel" })).toBeNull();
+        fireEvent.click(changes);
       }
-      expect(screen.getByRole("tab", { name: "Changes" })).toHaveAttribute("aria-selected", "true");
-      expect(screen.getByRole("tab", { name: "Tasks" })).toHaveAttribute("aria-selected", "false");
+      expect(changes).toHaveAttribute("aria-pressed", "true");
+      expect(workspaceRail()).toBeInTheDocument();
       expect(readSessionWorkspaceState("conv_tasks").rightRailTab).toBe("changes");
     },
   );
@@ -4249,7 +4267,21 @@ describe("Right workspace card visibility", () => {
     );
     await waitFor(() => expect(workspaceRail()).toBeInTheDocument());
 
-    fireEvent.click(screen.getByRole("button", { name: "Collapse right panel" }));
+    const strip = within(screen.getByRole("toolbar", { name: "Session tools" }));
+    const changes = strip.getByRole("button", { name: "Changes" });
+    fireEvent.click(changes);
+    expect(changes).toHaveAttribute("aria-pressed", "true");
+    const header = within(
+      within(workspaceRail()!).getByRole("toolbar", { name: "Workspace tabs" }),
+    );
+    expect(header.queryByRole("button", { name: "Open new" })).toBeNull();
+    expect(header.queryByRole("button", { name: "Select panel" })).toBeNull();
+    expect(header.getByRole("button", { name: "Collapse right panel" })).toBeEnabled();
+    fireEvent.click(header.getByRole("button", { name: "Full screen" }));
+    expect(workspaceRail()).toHaveAttribute("data-maximized");
+    fireEvent.click(changes);
+    expect(workspaceRail()).toBeNull();
+    expect(changes).toHaveAttribute("aria-pressed", "false");
     fireEvent.click(screen.getByRole("link", { name: "Other chat" }));
     fireEvent.click(screen.getByRole("link", { name: "Chat with tasks" }));
 
@@ -4271,7 +4303,11 @@ describe("Right workspace card visibility", () => {
     act(requestTasksTab);
 
     expect(workspaceRail()).toBeInTheDocument();
-    expect(screen.getByRole("tab", { name: "Tasks" })).toHaveAttribute("aria-selected", "true");
+    expect(within(workspaceRail()!).getByTestId("tasks-panel")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "More tools" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
   });
 
   it("opens a collapsed rail on the Tasks tab for a click that navigates to its session", async () => {
@@ -4289,7 +4325,11 @@ describe("Right workspace card visibility", () => {
     fireEvent.click(link);
 
     await waitFor(() => expect(workspaceRail()).toBeInTheDocument());
-    expect(screen.getByRole("tab", { name: "Tasks" })).toHaveAttribute("aria-selected", "true");
+    expect(within(workspaceRail()!).getByTestId("tasks-panel")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "More tools" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
   });
 
   it.each([

@@ -9,7 +9,9 @@ import {
   XIcon,
 } from "lucide-react";
 import { CHANGED_SORT_OPTIONS } from "./fileTree/changedSortOptions";
-import { memo, useCallback, useEffect, useRef, useState } from "react";
+import { type ReactNode, memo, useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { useWorkspacePanelHeader } from "@/shell/WorkspacePanelHeader";
 import { useParams } from "@/lib/routing";
 import { useSession } from "@/hooks/useSession";
 import { useSandboxStarting } from "@/hooks/useSessionReconnect";
@@ -229,6 +231,33 @@ function SearchFilterInput({
 // ---------------------------------------------------------------------------
 // Panel
 // ---------------------------------------------------------------------------
+
+function FilesPanelHeader({
+  flatView,
+  folder,
+  children,
+}: {
+  flatView: boolean;
+  folder: ReactNode;
+  children: ReactNode;
+}) {
+  const host = useWorkspacePanelHeader();
+  if (flatView && host) return createPortal(children, host);
+  return (
+    <>
+      <div
+        role="group"
+        aria-label={flatView ? "Changes actions" : "Folder actions"}
+        className="flex h-11 shrink-0 items-center gap-[2px] px-2"
+      >
+        {flatView && <h2 className="shrink-0 pl-1 font-medium text-ui">Changes</h2>}
+        {folder}
+        {children}
+      </div>
+      <div className="workspace-panel-header-divider shrink-0 border-t border-border" />
+    </>
+  );
+}
 
 /**
  * Browse location per conversation, surviving unmount/remount within a JS
@@ -496,6 +525,18 @@ export const FilesPanel = memo(function FilesPanel({
   const sandboxStarting = useSandboxStarting(conversationId);
   const showSandboxHint = (sandboxAsleep || sandboxStarting) && !dataReady;
 
+  const folder = !flatView && workingDir && workspaceRoot && (
+    <BrowseLocationBar
+      current={workingDir}
+      workspace={workspaceRoot}
+      hostId={session?.hostId ?? null}
+      canBrowseOutside={isOwnerLevel(session?.permissionLevel ?? null)}
+      reach={envQuery.data?.reachable ?? null}
+      onNavigate={navigateTo}
+      error={locationError}
+    />
+  );
+
   return (
     <div
       className={cn(
@@ -503,20 +544,7 @@ export const FilesPanel = memo(function FilesPanel({
         fillHeight ? "flex h-full min-h-0 flex-col" : "flex min-h-0 flex-col",
       )}
     >
-      {/* Header — single row: [workingDir] [copy] [refresh] [close?] [open in] */}
-      <div className="flex h-11 shrink-0 items-center gap-[2px] px-2">
-        {flatView && <h2 className="shrink-0 pl-1 font-medium text-ui">Changes</h2>}
-        {!flatView && workingDir && workspaceRoot && (
-          <BrowseLocationBar
-            current={workingDir}
-            workspace={workspaceRoot}
-            hostId={session?.hostId ?? null}
-            canBrowseOutside={isOwnerLevel(session?.permissionLevel ?? null)}
-            reach={envQuery.data?.reachable ?? null}
-            onNavigate={navigateTo}
-            error={locationError}
-          />
-        )}
+      <FilesPanelHeader flatView={flatView} folder={folder}>
         {servedFromHost && (
           <TooltipProvider>
             <Tooltip>
@@ -535,7 +563,7 @@ export const FilesPanel = memo(function FilesPanel({
             </Tooltip>
           </TooltipProvider>
         )}
-        <div className="ml-auto flex items-center gap-[2px]">
+        <div className="ml-auto flex shrink-0 items-center gap-[2px]">
           {!flatView && workingDir && (
             // Its own provider: the header has no TooltipProvider ancestor
             // (each control here brings one), unlike the file rows.
@@ -573,9 +601,7 @@ export const FilesPanel = memo(function FilesPanel({
           )}
           {!flatView && workingDir && <OpenInMenu path={workingDir} directory />}
         </div>
-      </div>
-      {/* Content */}
-      <div className="workspace-panel-header-divider shrink-0 border-t border-border" />
+      </FilesPanelHeader>
       {/* Search toolbar — the Changed | All scope switch leads, then the
               search field, then the per-view trailing control (Sort for the
               changed list, glob filters for the tree). Lives outside the

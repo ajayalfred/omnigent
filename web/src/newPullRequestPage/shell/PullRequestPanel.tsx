@@ -44,6 +44,7 @@ import {
 import { refreshSessionPullRequests } from "@/hooks/refreshSessionPullRequests";
 import { createPortal } from "react-dom";
 import { DIFF_PALETTE_CSS, DIFF_SYNTAX_THEME } from "@/lib/diffTheme";
+import { useWorkspacePanelHeader } from "@/shell/WorkspacePanelHeader";
 import { useMobilePanelHeaderTarget } from "../../shell/MobilePanelDrawer";
 import {
   PullRequestCommentMenu,
@@ -138,7 +139,12 @@ import {
 import { useLinkPullRequestAvailability } from "../../shell/linkPullRequestAvailability";
 import { LinkPullRequestInline } from "../../shell/pullRequestLinks/LinkPullRequestInline";
 import { useLinkNeedsHostReason } from "../../shell/pullRequestLinks/useLinkNeedsHostReason";
-import { IconButton, PanelMessage, PanelStateMessage } from "../../shell/PullRequestPanelControls";
+import {
+  IconButton,
+  PanelMessage,
+  PanelStateMessage,
+  PullRequestPanelToolbar,
+} from "../../shell/PullRequestPanelControls";
 import { COMMIT_OPERATIONS, PullRequestCommitsTab } from "../../shell/PullRequestCommits";
 import {
   type CommitFocusTarget,
@@ -1738,7 +1744,10 @@ export function PullRequestPanel({
   /** Set by the tabs sidebar only; Classic and the mobile drawer keep switching in place. */
   tabsMode?: PullRequestTabsMode;
 }) {
-  const mobileHeaderTarget = useMobilePanelHeaderTarget();
+  const drawerHeader = useMobilePanelHeaderTarget();
+  const headerTarget = useWorkspacePanelHeader();
+  const workspaceHeader = active ? headerTarget : null;
+  const mobileHeaderTarget = workspaceHeader ? undefined : drawerHeader;
   const inMobileDrawer = mobileHeaderTarget !== undefined;
   // Pull Requests v2's new page fills the details' slots, in the sidebar and the phone drawer alike.
   const pageV2 = usePullRequestsV2();
@@ -2255,6 +2264,7 @@ export function PullRequestPanel({
       </div>
     ) : undefined;
   const showTrackingControls = !!associations?.tracking_available && !linkInEmptyState;
+  const detailsShowHeading = !workspaceHeader && !inMobileDrawer && !showTrackingControls;
   // The overview tab lists even one pull request; Classic lists only several, until one is opened.
   const showsList =
     tabsKind === "overview"
@@ -2437,7 +2447,8 @@ export function PullRequestPanel({
   // In a PR's tab, the new page's header carries the way back and the actions while it's on
   // screen, which it reports itself; every other state keeps the panel's own row.
   const [pageHeaderShown, setPageHeaderShown] = useState(false);
-  const pageHeaderOwnsBack = pageV2 && tabsMode?.kind === "pull" && pageHeaderShown;
+  const showPageActions = pageV2 && tabsMode?.kind === "pull" && pageHeaderShown;
+  const pageOwnsHeader = showPageActions && !workspaceHeader;
   const headerActions = (
     <TooltipProvider delayDuration={0}>
       {ownsRefresh && (
@@ -2477,28 +2488,30 @@ export function PullRequestPanel({
   // The new page's list draws one header line with the panel's actions in it; the phone
   // drawer's own header already carries its title and actions.
   const listOwnsHeader = pageV2 && showsList && tabsMode?.kind !== "pull" && !inMobileDrawer;
+  const detailActions =
+    tabsMode?.kind === "pull" ? (
+      <TooltipProvider delayDuration={0}>
+        {linkOfferUrl && <PullRequestLinkButton key={linkOfferUrl} link={linkToSession} />}
+        <PullRequestHeaderActions
+          commands={inViewCommands.all}
+          refreshing={pullRequestRefresh.refreshing}
+          removeFinished={{
+            menuLabel: removeFinished.menuLabel,
+            availability: removeFinished.availability,
+            run: () => unlinkPrs(finishedUrls),
+          }}
+        />
+      </TooltipProvider>
+    ) : undefined;
+  const listCount = showsList && prs.length > 1 ? prs.length : undefined;
   // Rebuilt each render, so the header's actions are always the ones the panel shows now.
   const pageLayout = pageV2
     ? createPullRequestPageLayout({
-        onShowAllPullRequests: showAllPullRequests,
-        listToggle: tabsMode?.kind === "pull" ? tabsMode.listToggle : undefined,
+        onShowAllPullRequests: workspaceHeader ? undefined : showAllPullRequests,
+        listToggle: !workspaceHeader && tabsMode?.kind === "pull" ? tabsMode.listToggle : undefined,
         onHeaderShown: setPageHeaderShown,
         // A PR's own header keeps its refresh, links and removals in one menu, as ⌘K offers them.
-        actions:
-          tabsMode?.kind === "pull" ? (
-            <TooltipProvider delayDuration={0}>
-              {linkOfferUrl && <PullRequestLinkButton key={linkOfferUrl} link={linkToSession} />}
-              <PullRequestHeaderActions
-                commands={inViewCommands.all}
-                refreshing={pullRequestRefresh.refreshing}
-                removeFinished={{
-                  menuLabel: removeFinished.menuLabel,
-                  availability: removeFinished.availability,
-                  run: () => unlinkPrs(finishedUrls),
-                }}
-              />
-            </TooltipProvider>
-          ) : undefined,
+        actions: workspaceHeader ? undefined : detailActions,
         notice:
           tabsMode?.kind === "pull" ? (
             <PullRequestRefreshNotice
@@ -2532,51 +2545,63 @@ export function PullRequestPanel({
           </div>,
           mobileHeaderTarget.title,
         )}
-      {pageHeaderOwnsBack || listOwnsHeader ? null : tabsMode?.kind === "pull" ? (
-        // A pull request's tab always offers the way back to all of them, whatever loads.
-        <div className="flex h-11 shrink-0 items-center gap-2 border-b border-border px-2">
+      {pageOwnsHeader || listOwnsHeader ? null : tabsMode?.kind === "pull" ? (
+        <PullRequestPanelToolbar
+          target={workspaceHeader}
+          actions={
+            showPageActions
+              ? detailActions
+              : showTrackingControls
+                ? headerActions
+                : (workspaceHeader || panelState.kind !== "ready") && refreshButton
+          }
+        >
           {tabsMode.listToggle && <PullRequestListToggle toggle={tabsMode.listToggle} />}
           {tabsMode.onShowAllPullRequests && (
             <Button
               ref={backToListRef}
               variant="ghost"
               size="sm"
-              className="min-w-0"
+              className="min-w-0 shrink"
+              aria-label="Pull requests"
+              title="Show all pull requests"
               onClick={tabsMode.onShowAllPullRequests}
             >
-              <ArrowLeftIcon className="size-3.5" aria-hidden="true" /> Pull requests
+              <ArrowLeftIcon className="size-3.5" aria-hidden="true" />
+              {workspaceHeader ? null : <span className="truncate">Pull requests</span>}
             </Button>
           )}
-          <div className="ml-auto flex shrink-0 items-center gap-1">
-            {showTrackingControls ? headerActions : panelState.kind !== "ready" && refreshButton}
-          </div>
-        </div>
-      ) : showTrackingControls ? (
-        !inMobileDrawer && (
-          <div className="flex h-11 shrink-0 items-center gap-2 border-b border-border px-2">
-            {!inMobileDrawer && (
-              <PanelTitle
-                showTitle={showsList || !showingDetails || prs.length <= 1}
-                count={showsList && prs.length > 1 ? prs.length : undefined}
-              />
-            )}
-            <div className="ml-auto flex min-w-0 flex-1 items-center gap-2">
-              {tabsKind === undefined && prs.length > 1 && showingDetails && (
-                <Button ref={backToListRef} variant="ghost" size="sm" onClick={showPullRequestList}>
-                  <ArrowLeftIcon className="size-3.5" /> All pull requests ({prs.length})
-                </Button>
-              )}
-              <div className="ml-auto flex shrink-0 items-center gap-1">
-                {!inMobileDrawer && headerActions}
-              </div>
-            </div>
-          </div>
-        )
-      ) : !inMobileDrawer && panelState.kind !== "ready" ? (
-        <div className="flex h-11 shrink-0 items-center justify-between gap-2 border-b border-border px-2">
-          <PanelTitle showTitle />
-          {refreshButton}
-        </div>
+        </PullRequestPanelToolbar>
+      ) : !inMobileDrawer &&
+        (workspaceHeader || showTrackingControls || panelState.kind !== "ready") ? (
+        <PullRequestPanelToolbar
+          target={workspaceHeader}
+          title={
+            <PanelTitle
+              showTitle={!showTrackingControls || showsList || !showingDetails || prs.length <= 1}
+              count={listCount}
+            />
+          }
+          actions={showTrackingControls ? headerActions : refreshButton}
+        >
+          {workspaceHeader && listCount !== undefined && (
+            <span className="min-w-0 truncate text-xs text-muted-foreground tabular-nums">
+              {listCount}
+            </span>
+          )}
+          {showTrackingControls && tabsKind === undefined && prs.length > 1 && showingDetails && (
+            <Button
+              ref={backToListRef}
+              variant="ghost"
+              size="sm"
+              className="min-w-0 shrink"
+              onClick={showPullRequestList}
+            >
+              <ArrowLeftIcon className="size-3.5" />
+              <span className="truncate">All pull requests ({prs.length})</span>
+            </Button>
+          )}
+        </PullRequestPanelToolbar>
       ) : null}
       {unlink.isError && (
         <p role="alert" className="shrink-0 border-b border-border p-2 text-ui text-destructive">
@@ -2720,8 +2745,8 @@ export function PullRequestPanel({
               selectStackPullRequest={selectStackPullRequest}
               readsStackMemberAhead={readsStackMemberAhead}
               notSynced={notSynced && !selectedPr}
-              showHeading={!inMobileDrawer && !showTrackingControls}
-              refreshButton={!inMobileDrawer && !showTrackingControls ? refreshButton : undefined}
+              showHeading={detailsShowHeading}
+              refreshButton={detailsShowHeading ? refreshButton : undefined}
               emptyStateAction={
                 managesSessionLinks && associations?.tracking_available && linkInEmptyState ? (
                   <div className="mt-2 w-full max-w-sm">

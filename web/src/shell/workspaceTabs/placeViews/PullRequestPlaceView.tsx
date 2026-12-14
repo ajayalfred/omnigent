@@ -10,6 +10,7 @@ import {
   focusSectionControl,
   SECTION_PICKER_ATTRIBUTE,
 } from "@/pullRequestPage/PullRequestPageHeader";
+import { useWorkspacePanelHeader, WorkspacePanelHeaderContext } from "@/shell/WorkspacePanelHeader";
 import { useShowPullRequests } from "@/shell/FileViewerContext";
 import type { PullRequestTabsMode } from "@/newPullRequestPage/shell/PullRequestPanel";
 import { usePullRequestListToggleCommand } from "@/shell/PullRequestListToggle";
@@ -90,6 +91,8 @@ export function PullRequestPlaceView({
   const listWidth = usePullRequestListWidth(containerRef, containerWidth);
   const listHidden = !usePullRequestListShown(conversationId, tabId);
   const listShown = listed && listFits && !listHidden;
+  const workspaceHeader = useWorkspacePanelHeader();
+  const listOwnsWorkspaceHeader = listShown && workspaceHeader !== null;
   const requestFocus = useListFocusHandoff(listSlotRef, detailsSlotRef, place, listShown);
   // The tabs panel passes a new opener each render; reading it late keeps the mode stable.
   const latestOnOpen = useRef(onOpen);
@@ -145,6 +148,7 @@ export function PullRequestPlaceView({
     }
     return {
       kind: "pull",
+      refreshedByHost: listOwnsWorkspaceHeader,
       onShowAllPullRequests: () => {
         requestFocus("list");
         latestRun.current(pullRequestListShown());
@@ -171,6 +175,7 @@ export function PullRequestPlaceView({
     requestFocus,
     listFits,
     listShown,
+    listOwnsWorkspaceHeader,
     openFromList,
     toggleList,
   ]);
@@ -252,14 +257,16 @@ export function PullRequestPlaceView({
         )}
         {place.kind === "pull" && (
           <div ref={detailsSlotRef} className="flex min-h-0 min-w-0 flex-1 flex-col">
-            <SidebarPullRequestPanel
-              conversationId={conversationId}
-              active={active}
-              view={view}
-              onViewChange={onViewChange}
-              tabsMode={tabsMode}
-              destination={detailDestination}
-            />
+            <WorkspacePanelHeaderContext.Provider value={listShown ? null : workspaceHeader}>
+              <SidebarPullRequestPanel
+                conversationId={conversationId}
+                active={active}
+                view={view}
+                onViewChange={onViewChange}
+                tabsMode={tabsMode}
+                destination={detailDestination}
+              />
+            </WorkspacePanelHeaderContext.Provider>
           </div>
         )}
       </div>

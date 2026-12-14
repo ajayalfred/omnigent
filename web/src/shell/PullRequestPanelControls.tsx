@@ -1,12 +1,41 @@
 // Small controls shared by the Pull Requests panel's tabs.
 
 import type { ReactNode } from "react";
+import { createPortal } from "react-dom";
 
 import { Loader2Icon } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
+
+/** The workspace supplies the tool title. Standalone panels render their own heading row. */
+export function PullRequestPanelToolbar({
+  target,
+  title,
+  children,
+  actions,
+}: {
+  target: HTMLElement | null;
+  title?: ReactNode;
+  children?: ReactNode;
+  actions: ReactNode;
+}) {
+  const controls = (
+    <>
+      {children}
+      <div className="ml-auto flex shrink-0 items-center gap-1">{actions}</div>
+    </>
+  );
+  return target ? (
+    createPortal(controls, target)
+  ) : (
+    <div className="flex h-11 shrink-0 items-center gap-2 border-b border-border px-2">
+      {title}
+      {controls}
+    </div>
+  );
+}
 
 /** A centered status or empty-state message filling the panel body. */
 export function PanelMessage({ children }: { children: ReactNode }) {

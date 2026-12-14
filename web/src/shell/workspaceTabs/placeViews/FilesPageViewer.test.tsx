@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { type ComponentProps, type ReactNode, useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import type * as FileContentModule from "@/hooks/useFileContent";
 import type { Comment } from "@/hooks/useComments";
 import type { useComparisonFileDiff } from "@/hooks/useComparisonFileDiff";
 import {
@@ -20,6 +21,8 @@ import { readFileViewPreferences, writeStickyScroll } from "@/lib/fileViewPrefer
 import type { FileViewer } from "@/shell/FileViewer";
 import { useFileFinderStore } from "@/store/fileFinder";
 
+import { WorkspacePanelHeaderContext } from "@/shell/WorkspacePanelHeader";
+import { WorkspacePlaceView } from "./WorkspacePlaceView";
 import { type FilesPageLeaveGuard, FilesPageViewer, showsInFileViewer } from "./FilesPageViewer";
 
 const captured = vi.hoisted(() => ({
@@ -27,7 +30,8 @@ const captured = vi.hoisted(() => ({
   viewer: null as ComponentProps<typeof FileViewer> | null,
 }));
 
-vi.mock("@/hooks/useFileContent", () => ({
+vi.mock("@/hooks/useFileContent", async (importOriginal) => ({
+  ...(await importOriginal<typeof FileContentModule>()),
   useFileContent: vi.fn(),
   downloadWorkspaceFile: vi.fn(),
 }));
@@ -210,6 +214,48 @@ describe("FilesPageViewer", () => {
     expect(toolbar.lastElementChild).toBe(toggle);
     const actions = within(toolbar).getByRole("button", { name: "File actions" });
     expect(actions.compareDocumentPosition(toggle) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("uses the shared header for the tree until a file opens beside it", async () => {
+    const host = render(<div data-testid="header-slot" />).getByTestId("header-slot");
+    const path = "src/a.ts";
+    vi.mocked(useFileContent).mockReturnValue({ data: file(path, "contents") } as FileResult);
+    const page = (openPath?: string) => (
+      <WorkspacePanelHeaderContext.Provider value={host}>
+        <WorkspacePlaceView
+          conversationId="conv_1"
+          tabId="files"
+          place={{ kind: "files", path: openPath }}
+          filesTab
+          active
+          onNavigate={vi.fn()}
+          onOpen={vi.fn()}
+          files={{
+            sort: "alpha",
+            onSortChange: vi.fn(),
+            showHidden: false,
+            onShowHiddenChange: vi.fn(),
+          }}
+        />
+      </WorkspacePanelHeaderContext.Provider>
+    );
+    const { container, rerender } = render(page(), { wrapper: Providers });
+    const options = within(host).getByRole("button", { name: "Tree options" });
+    await userEvent.click(options);
+    await userEvent.click(screen.getByRole("menuitem", { name: "Filter by name" }));
+    const filter = within(container).getByRole("textbox", { name: "Name contains" });
+    await waitFor(() => expect(filter).toHaveFocus());
+    await userEvent.keyboard("{Escape}");
+    expect(options).toHaveFocus();
+
+    rerender(page(path));
+    expect(within(host).getByRole("navigation", { name: "File path" })).toHaveTextContent("a.ts");
+    expect(within(host).getByRole("button", { name: "File actions" })).toBeVisible();
+    expect(within(container).getByRole("button", { name: "Tree options" })).toBeVisible();
+    await userEvent.click(within(host).getByRole("button", { name: "Hide Files tree" }));
+    expect(screen.queryByRole("button", { name: "Tree options" })).toBeNull();
+    await userEvent.click(within(host).getByRole("button", { name: "Show Files tree" }));
+    expect(within(container).getByRole("button", { name: "Tree options" })).toBeVisible();
   });
 
   it("offers no Show changes button where the file has no changes view", () => {

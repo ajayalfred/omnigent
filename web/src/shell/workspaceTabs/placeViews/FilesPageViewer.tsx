@@ -12,6 +12,9 @@ import {
   useState,
 } from "react";
 
+import { createPortal } from "react-dom";
+
+import { useWorkspacePanelHeader } from "@/shell/WorkspacePanelHeader";
 import { isVegaLitePath } from "@/components/charts/vegaLiteSpec";
 import { Button } from "@/components/ui/button";
 import {
@@ -243,13 +246,25 @@ function FilesPage({
   toggle: ReactNode;
   children: ReactNode;
 }) {
-  return (
-    <div className={cn("flex min-h-0 flex-col bg-background", WORKSPACE_SIDEBAR_LAYOUT.page)}>
-      <div className={cn(WORKSPACE_TOOLBAR_CLASS, WORKSPACE_SIDEBAR_LAYOUT.toolbar)}>
-        <div className="flex min-w-0 flex-1">{breadcrumbs}</div>
+  const headerHost = useWorkspacePanelHeader();
+  const controls = (
+    <>
+      <div className="flex min-w-0 flex-1">{breadcrumbs}</div>
+      <div className="ml-auto flex shrink-0 items-center gap-1">
         {trailing}
         {toggle}
       </div>
+    </>
+  );
+  return (
+    <div className={cn("flex min-h-0 flex-col bg-background", WORKSPACE_SIDEBAR_LAYOUT.page)}>
+      {headerHost ? (
+        createPortal(controls, headerHost)
+      ) : (
+        <div className={cn(WORKSPACE_TOOLBAR_CLASS, WORKSPACE_SIDEBAR_LAYOUT.toolbar)}>
+          {controls}
+        </div>
+      )}
       <div className={cn("flex min-h-0 flex-1 flex-col", WORKSPACE_SIDEBAR_LAYOUT.content)}>
         {children}
       </div>

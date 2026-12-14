@@ -59,6 +59,8 @@ import {
   PULL_REQUEST_STACKS_FALLBACK,
   PULL_REQUEST_STACKS_FLAG,
 } from "@/pullRequestPage/usePullRequestStack";
+import { PullRequestPanelToolbar } from "@/shell/PullRequestPanelControls";
+import { useWorkspacePanelHeader } from "@/shell/WorkspacePanelHeader";
 import { withExtraRowActions } from "@/shell/rowActionOrder";
 import {
   isCommandListed,
@@ -263,6 +265,8 @@ export function PullRequestListPage(props: PullRequestListPageProps) {
     groupActions,
     entryOwners,
   } = props;
+  const headerTarget = useWorkspacePanelHeader();
+  const workspaceHeader = active && showHeading ? headerTarget : null;
   // Only the rows near the viewport draw, and only the rows in view read, while windowing is on.
   const windowing = useDesktopFeatureFlag(PULL_REQUEST_LIST_PAGES_FLAG, true).value;
   // Later pages load only into a windowed list; without it, the list keeps its first page.
@@ -1648,15 +1652,22 @@ export function PullRequestListPage(props: PullRequestListPageProps) {
 
   return (
     <TooltipProvider delayDuration={0}>
+      {workspaceHeader && (
+        <PullRequestPanelToolbar target={workspaceHeader} actions={headerActions}>
+          <span className="min-w-0 truncate text-xs text-muted-foreground tabular-nums">
+            {rows.length}
+          </span>
+        </PullRequestPanelToolbar>
+      )}
       <main
         className={`pr-list${selecting ? " selecting" : ""}`}
         aria-label="Pull requests"
         data-escape-owner={ownsEscape ? "" : undefined}
         onKeyDown={onKeyDown}
       >
-        {(controlsShown || showHeading || headerActions) && (
+        {(controlsShown || (!workspaceHeader && (showHeading || headerActions))) && (
           <header className="pr-list-header">
-            {showHeading && (
+            {!workspaceHeader && showHeading && (
               <div className="pr-list-heading">
                 <h1>Pull Requests</h1>
                 <span className="pr-list-heading-count">{rows.length}</span>
@@ -1721,7 +1732,9 @@ export function PullRequestListPage(props: PullRequestListPageProps) {
                 />
               </div>
             )}
-            {headerActions && <div className="pr-list-header-actions">{headerActions}</div>}
+            {!workspaceHeader && headerActions && (
+              <div className="pr-list-header-actions">{headerActions}</div>
+            )}
           </header>
         )}
 

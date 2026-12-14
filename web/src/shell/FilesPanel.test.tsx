@@ -1,6 +1,7 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { type ComponentProps, useState } from "react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { type ComponentProps, createRef, useState } from "react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -20,9 +21,12 @@ import type * as WorkspaceChangedFilesModule from "@/hooks/useWorkspaceChangedFi
 import type * as WorkspacePickerModule from "./WorkspacePicker";
 
 const { copyTextMock } = vi.hoisted(() => ({ copyTextMock: vi.fn(() => Promise.resolve()) }));
-vi.mock("@/hooks/useHostSshTarget", () => ({ useHostSshTarget: () => null }));
+vi.mock("@/hooks/useHostSshTarget", () => ({ useHostSshTarget: vi.fn(() => null) }));
 vi.mock("@/lib/clipboard", () => ({ copyText: copyTextMock }));
 
+import { FileViewerContext } from "./FileViewerContext";
+import { WorkspacePanelHeaderContext, WorkspacePanelHeaderSlot } from "./WorkspacePanelHeader";
+import { useHostSshTarget } from "@/hooks/useHostSshTarget";
 import { useSession } from "@/hooks/useSession";
 import { FilesPanel, fileListStatus, revealFolderInFilesPanel } from "./FilesPanel";
 import { FilesPanelDrawer } from "./FilesPanelDrawer";
@@ -278,6 +282,7 @@ function panelAt(conversationId: string, props: Partial<ComponentProps<typeof Fi
 }
 
 beforeEach(() => {
+  vi.mocked(useHostSshTarget).mockReturnValue(null);
   useAllFilesMock.mockReset();
   useAsleepMock.mockReturnValue(false);
   useChangedFilesMock.mockReset();
@@ -295,6 +300,16 @@ afterEach(() => {
   vi.clearAllMocks();
   vi.useRealTimers();
 });
+
+const folderActionsViewer = {
+  conversationId: "conv_shared_files",
+  workspaceRoot: "/workspace",
+  workspaceHome: null,
+  sessionHostId: "host_test",
+  openFile: vi.fn(),
+  openGithubTab: vi.fn(),
+  isChangedPath: () => false,
+};
 
 describe("FilesPanel working folder directory", () => {
   it("shows the directory basename with the former heading typography", () => {
@@ -399,6 +414,72 @@ describe("FilesPanel header role", () => {
     expect(screen.queryByText("Working folder")).toBeNull();
     expect(screen.getByText("workspace")).toHaveClass("font-medium", "text-ui");
     expect(screen.getByRole("searchbox", { name: "Search all files" })).toBeInTheDocument();
+  });
+
+  it("keeps Files folder actions below the shared header and Changes refresh in it", async () => {
+    const slot = createRef<HTMLDivElement>();
+    render(
+      <div style={{ width: 240 }} className="flex">
+        <WorkspacePanelHeaderSlot hostRef={slot} />
+      </div>,
+    );
+    const host = slot.current!;
+    const { conversationId, workspaceRoot: workingDir } = folderActionsViewer;
+    const folder = workingDir + "/long-working-folder";
+    revealFolderInFilesPanel(conversationId, folder);
+    const { container: body, rerender } = renderPanel({
+      conversationId,
+      workingDir,
+      files: [],
+      reachable: { unconfined: true, roots: [] },
+    });
+    vi.mocked(useHostSshTarget).mockReturnValue("example-host");
+    const list = (flatView: boolean) => (
+      <FileViewerContext.Provider value={folderActionsViewer}>
+        <WorkspacePanelHeaderContext.Provider value={host}>
+          {panelAt(conversationId, { flatView, frameless: true })}
+        </WorkspacePanelHeaderContext.Provider>
+      </FileViewerContext.Provider>
+    );
+    rerender(list(false));
+    expect(host).toBeEmptyDOMElement();
+    const actions = within(body).getByRole("group", { name: "Folder actions" });
+    const path = within(actions).getByTestId("browse-location-path");
+    expect(path.querySelector(".truncate")).toHaveTextContent(folder);
+    const buttons = within(actions).getAllByRole("button");
+    expect(buttons.map((button) => button.getAttribute("aria-label"))).toEqual([
+      "Go to parent folder",
+      "Back to working folder",
+      expect.stringContaining(folder),
+      "Copy folder path: long-working-folder",
+      "Refresh files",
+      expect.stringMatching(/^Open in /),
+      "Choose app to open in",
+    ]);
+    act(() => buttons[0].focus());
+    await userEvent.keyboard("{Tab}".repeat(buttons.length - 1));
+    expect(buttons[buttons.length - 1]).toHaveFocus();
+    await userEvent.keyboard("{Enter}");
+    expect(screen.getByRole("menu")).toBeVisible();
+    await userEvent.keyboard("{Escape}");
+    await userEvent.click(
+      within(actions).getByRole("button", { name: "Copy folder path: long-working-folder" }),
+    );
+    expect(copyTextMock).toHaveBeenCalledWith(folder);
+    await userEvent.click(within(body).getByRole("button", { name: "Show search filters" }));
+    expect(within(body).getByRole("textbox", { name: "files to include" })).toBeVisible();
+    expect(within(body).getByRole("button", { name: /^Sort:/ })).toBeVisible();
+    expect(within(body).getByRole("button", { name: "Show hidden files" })).toBeVisible();
+
+    rerender(list(true));
+    expect(within(host).getAllByRole("button")).toEqual([
+      within(host).getByRole("button", { name: "Refresh files" }),
+    ]);
+    expect(within(body).getByRole("searchbox", { name: "Search changed files" })).toBeVisible();
+    expect(within(body).getByRole("button", { name: /^Sort:/ })).toBeVisible();
+    expect(within(body).getByRole("button", { name: "Show hidden files" })).toBeVisible();
+    expect(screen.queryByRole("heading", { name: "Changes" })).toBeNull();
+    expect(body.querySelector(".workspace-panel-header-divider")).toBeNull();
   });
 
   it("keeps the Close button in the drawer without a redundant heading", () => {

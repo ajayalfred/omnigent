@@ -7,6 +7,7 @@ import { FALLBACK_SERVER_INFO } from "@/lib/capabilities";
 // hooks and the heavy MonacoDiffViewer are mocked; IntersectionObserver (absent
 // in jsdom) is stubbed to fire immediately so lazy sections mount.
 
+import { WorkspacePanelHeaderContext } from "./WorkspacePanelHeader";
 import { MobilePanelDrawer } from "./MobilePanelDrawer";
 import {
   act,
@@ -713,6 +714,45 @@ describe("PullRequestPanel", () => {
       });
     });
     expect(screen.getByRole("link", { name: /PR 2/ })).toBeVisible();
+  });
+
+  it("moves Refresh and Link a PR into the workspace header and keeps the URL field in the panel", async () => {
+    state.storesPrs = false;
+    state.info!.data!.tracking_available = true;
+    const { container, rerender, client } = renderPanel();
+    const header = render(<header aria-label="Workspace" />).getByRole("banner", {
+      name: "Workspace",
+    });
+    const panel = (target: HTMLElement | null) => (
+      <WorkspacePanelHeaderContext.Provider value={target}>
+        <PullRequestPanel conversationId="conv_1" />
+      </WorkspacePanelHeaderContext.Provider>
+    );
+    const ready = state.info!;
+    state.info = { isLoading: true, isFetching: true, error: null };
+    rerender(panel(header));
+    expect(within(container).getByText("Loading pull requests…")).toBeVisible();
+    expect(within(header).getByRole("button", { name: "Refresh" })).toBeEnabled();
+    state.info = { isLoading: false, isFetching: false, error: new Error("Read failed") };
+    rerender(panel(header));
+    expect(
+      within(container).getByText(/Couldn’t load pull request info: Read failed/),
+    ).toBeVisible();
+    expect(within(container).queryByRole("button", { name: "Refresh" })).toBeNull();
+    expect(within(header).getByRole("button", { name: "Refresh" })).toBeEnabled();
+    state.info = ready;
+    rerender(panel(header));
+    const invalidate = vi.spyOn(client, "invalidateQueries");
+    await userEvent.click(within(header).getByRole("button", { name: "Refresh" }));
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["session-pull-requests", "conv_1"] });
+    expect(screen.getAllByRole("button", { name: "Refresh" })).toHaveLength(1);
+    expect(screen.queryByRole("heading", { name: "Pull Requests" })).toBeNull();
+    await userEvent.click(within(header).getByRole("button", { name: "Link a PR" }));
+    expect(within(container).getByRole("textbox", { name: "Pull request URL" })).toHaveFocus();
+    rerender(panel(null));
+    expect(header).toBeEmptyDOMElement();
+    expect(within(container).getByRole("heading", { name: "Pull Requests" })).toBeVisible();
+    expect(within(container).getByRole("button", { name: "Refresh" })).toBeEnabled();
   });
 
   it.each([1, 2])(

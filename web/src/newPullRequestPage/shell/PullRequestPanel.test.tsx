@@ -14,6 +14,10 @@ import type { Session } from "@/lib/types";
 import { CHECKING_ACCESS_REASON, CommandContextProvider } from "../../shell/commandContext";
 import { LINK_PULL_REQUEST_NEEDS_EDIT } from "../../shell/linkPullRequestAvailability";
 import { LINK_PULL_REQUEST_INPUT_LABEL } from "../../shell/pullRequestLinks/LinkPullRequestInline";
+import { WorkspacePanelHeaderContext } from "@/shell/WorkspacePanelHeader";
+import * as elementWidth from "@/hooks/useElementWidth";
+import * as fileViewer from "@/shell/FileViewerContext";
+import { PullRequestPlaceView } from "@/shell/workspaceTabs/placeViews/PullRequestPlaceView";
 import { MobilePanelDrawer } from "../../shell/MobilePanelDrawer";
 import type * as ChangesReviewModule from "../../shell/PullRequestChangesReview";
 import type * as SharedDiffWorkersModule from "@/components/diff-review/sharedDiffWorkers";
@@ -7278,6 +7282,45 @@ describe("pull request list", () => {
     ).toEqual(expect.arrayContaining(["Copy links to 2 pull requests"]));
     await user.click(screen.getByRole("menuitem", { name: "Copy links" }));
     expect(await navigator.clipboard.readText()).toBe(`${OPEN}\n${MERGED}`);
+  });
+
+  it("gives the visible list the workspace header when it opens beside a pull request", async () => {
+    pageV2.set(true);
+    linkThree();
+    const { rerender } = renderPanel();
+    vi.spyOn(elementWidth, "useElementWidth").mockReturnValue(1200);
+    vi.spyOn(fileViewer, "useShowPullRequests").mockReturnValue(vi.fn());
+    const header = render(<header aria-label="Workspace" />).getByRole("banner", {
+      name: "Workspace",
+    });
+    rerender(
+      <WorkspacePanelHeaderContext.Provider value={header}>
+        <PullRequestPlaceView
+          conversationId="conv_1"
+          tabId="tab_1"
+          place={{ kind: "pull", url: OPEN, view: "summary", list: true }}
+          active
+          onNavigate={vi.fn()}
+          onOpen={vi.fn()}
+        />
+      </WorkspacePanelHeaderContext.Provider>,
+    );
+    expect(within(header).getByRole("button", { name: "Refresh pull request" })).toBeEnabled();
+    fireEvent.click(within(header).getByRole("button", { name: "Show the pull request list" }));
+    expect(within(header).getByText("3")).toBeVisible();
+    expect(within(header).getByRole("button", { name: "Refresh" })).toBeEnabled();
+    expect(screen.getAllByRole("button", { name: "Refresh" })).toHaveLength(1);
+    expect(screen.queryByRole("heading", { name: "Pull Requests" })).toBeNull();
+    expect(within(header).queryByRole("button", { name: "Pull request actions" })).toBeNull();
+    expect(
+      within(screen.getByTestId("workspace-pull-request-list-beside")).getByRole("searchbox"),
+    ).toBeVisible();
+    await userEvent.click(within(header).getByRole("button", { name: "Link a PR" }));
+    expect(await findLinkPicker()).toBeVisible();
+    await userEvent.keyboard("{Escape}");
+    fireEvent.click(screen.getByRole("button", { name: "Hide the pull request list" }));
+    expect(within(header).getByRole("button", { name: "Pull request actions" })).toBeEnabled();
+    expect(within(header).queryByRole("button", { name: "Link a PR" })).toBeNull();
   });
 
   it("shows the new list while the page flag is on, and switches live either way", () => {

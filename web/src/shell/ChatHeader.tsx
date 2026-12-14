@@ -199,8 +199,9 @@ interface ChatHeaderProps {
    * for the default folder glyph. Shown as the breadcrumb's leading segment.
    */
   projectIcon?: string | null;
-  /** Show the authorized Factory name before its Lead's session title. */
-  showProjectName?: boolean;
+  /** Link a project team member’s chat to the authorized project home. */
+  projectLinkTo?: string;
+  leadPortrait?: ReactNode;
   /** Hide project controls for the currently gated role row. */
   projectReadOnly?: boolean;
   /**
@@ -249,6 +250,8 @@ interface ChatHeaderProps {
    * (see AppShell), so a toggle would flip an invisible card.
    */
   hasRailContent: boolean;
+  /** A permanent desktop tool strip opens and closes the workspace. */
+  hasSessionToolStrip?: boolean;
   /** Whether the right workspace panel is currently open. */
   rightPanelOpen: boolean;
   /** Toggle the right workspace panel. */
@@ -387,7 +390,8 @@ export function ChatHeader({
   conversationTitle,
   projectName,
   projectIcon,
-  showProjectName = false,
+  projectLinkTo,
+  leadPortrait,
   projectReadOnly = false,
   titleLinkTo,
   pageTitle,
@@ -406,6 +410,7 @@ export function ChatHeader({
   hasHeaderMenu,
   showFilesPanel,
   hasRailContent,
+  hasSessionToolStrip = false,
   rightPanelOpen,
   onToggleRightPanel,
   rightPanelCollapsesItself = false,
@@ -656,7 +661,12 @@ export function ChatHeader({
       )}
       // Collapsed, the sidebar's toggle ends the row where its own Collapse button sits open.
       data-corner-toggle={
-        conversationId && hasRailContent && rightPanelCollapsesItself && !rightPanelOpen && !canvas
+        conversationId &&
+        !hasSessionToolStrip &&
+        hasRailContent &&
+        rightPanelCollapsesItself &&
+        !rightPanelOpen &&
+        !canvas
           ? ""
           : undefined
       }
@@ -717,7 +727,7 @@ export function ChatHeader({
             conversationTitle={conversationTitle ?? UNTITLED_CONVERSATION_LABEL}
             projectName={projectName}
             projectIcon={projectIcon}
-            showProjectName={showProjectName}
+            projectLinkTo={projectLinkTo}
             projectTag={projectTag ?? undefined}
             titleSlot={titleSlot ?? undefined}
             titleLinkTo={titleLinkTo}
@@ -949,31 +959,34 @@ export function ChatHeader({
         ) : null}
         {/* Beside the right-panel toggle: both show or hide a panel on the right. */}
         {!pending && conversationId && sessionOverviewControl}
-        {conversationId && hasRailContent && !(rightPanelOpen && rightPanelCollapsesItself) && (
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-xs"
-                aria-label={rightPanelOpen ? "Collapse right panel" : "Expand right panel"}
-                aria-keyshortcuts={rightSidebarToggleAriaShortcut()}
-                onClick={onToggleRightPanel}
-                componentId="chat.header.toggle_right_panel"
-                className="hidden md:inline-flex text-muted-foreground hover:text-foreground border-none"
-              >
-                {rightPanelOpen ? (
-                  <PanelRightCloseIcon className="size-4" />
-                ) : (
-                  <PanelRightIcon className="size-4" />
-                )}
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent shortcut={rightSidebarToggleShortcutKeys()}>
-              <span>{rightPanelOpen ? "Collapse right panel" : "Expand right panel"}</span>
-            </TooltipContent>
-          </Tooltip>
-        )}
+        {conversationId &&
+          hasRailContent &&
+          !hasSessionToolStrip &&
+          !(rightPanelOpen && rightPanelCollapsesItself) && (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-xs"
+                  aria-label={rightPanelOpen ? "Collapse right panel" : "Expand right panel"}
+                  aria-keyshortcuts={rightSidebarToggleAriaShortcut()}
+                  onClick={onToggleRightPanel}
+                  componentId="chat.header.toggle_right_panel"
+                  className="hidden md:inline-flex text-muted-foreground hover:text-foreground border-none"
+                >
+                  {rightPanelOpen ? (
+                    <PanelRightCloseIcon className="size-4" />
+                  ) : (
+                    <PanelRightIcon className="size-4" />
+                  )}
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent shortcut={rightSidebarToggleShortcutKeys()}>
+                <span>{rightPanelOpen ? "Collapse right panel" : "Expand right panel"}</span>
+              </TooltipContent>
+            </Tooltip>
+          )}
         {!conversationId && pageActions}
         {/* Mobile-only session-actions kebab, rightmost in the cluster. Same
             menu the desktop breadcrumb hangs off its title. */}
@@ -1007,6 +1020,7 @@ export function ChatHeader({
           </>
         )}
       </MobileHeaderButtonGroup>
+      {leadPortrait}
     </header>
   );
 }

@@ -2,7 +2,15 @@ import type * as CapabilitiesModule from "@/lib/capabilities";
 import type * as UseTerminalsModule from "@/hooks/useTerminals";
 import type * as UseFloatingPanesModule from "./useFloatingPanes";
 
-import { act, cleanup, fireEvent, render, renderHook, screen } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+  within,
+} from "@testing-library/react";
 import { useEffect } from "react";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
@@ -15,6 +23,7 @@ import {
   recordPaneStartFailure,
   resetPaneStartFailuresForTests,
 } from "./paneStartFailures";
+import { WorkspacePanelHeaderContext } from "./WorkspacePanelHeader";
 import { SidebarTerminalPanes } from "./SidebarTerminalPanes";
 import type { TerminalPaneSurfaceProps } from "./TerminalPaneSurface";
 import {
@@ -420,6 +429,36 @@ describe("SidebarTerminalPanes", () => {
       "pane-strip-split-right",
       "pane-strip-split-down",
     ]);
+  });
+
+  it("moves only the selected lone shell's available controls to the workspace header", () => {
+    const id = nextSession();
+    const header = document.createElement("div");
+    const sidebar = (shownKey: string | null, readOnly = false) => (
+      <WorkspacePanelHeaderContext.Provider value={header}>
+        <Sidebar
+          conversationId={id}
+          shownKey={shownKey}
+          mountedKeys={["terminal:a", "terminal:b"]}
+          readOnly={readOnly}
+        />
+      </WorkspacePanelHeaderContext.Provider>
+    );
+    const { container, rerender } = render(sidebar("terminal:a"));
+    expect(container.querySelector("[data-pane-strip]")).toBeNull();
+    expect(within(header).getByTestId("pane-strip-split-right")).toBeTruthy();
+    expect(within(header).getByTestId("pane-strip-split-down")).toBeTruthy();
+
+    rerender(sidebar("terminal:b", true));
+    expect(header).toBeEmptyDOMElement();
+    rerender(sidebar(null));
+    expect(header).toBeEmptyDOMElement();
+
+    act(() => updateTerminalGroups(id, () => [PAIR]));
+    rerender(sidebar("terminal:b"));
+    expect(header).toBeEmptyDOMElement();
+    expect(container.querySelectorAll("[data-pane-strip]")).toHaveLength(2);
+    expect(lifecycle.unmounted).toEqual([]);
   });
 
   it("keeps every mounted shell's terminal through switching tabs, splitting and unsplitting", async () => {

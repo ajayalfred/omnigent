@@ -15,6 +15,7 @@
 // click opens it in a new tab, matching the sidebar's behavior.
 
 import { lazy, Suspense, useState } from "react";
+import { createPortal } from "react-dom";
 import type { ComponentType, SVGProps } from "react";
 import {
   BookOpenIcon,
@@ -49,6 +50,7 @@ import { useSession } from "@/hooks/useSession";
 import { sessionNavigationSearch } from "@/lib/sessionNavigation";
 import type { SessionItem } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { useWorkspacePanelHeader } from "@/shell/WorkspacePanelHeader";
 import { useOpenSubagentInPanel } from "./subagentPanelOpener";
 
 const SubagentsGraphView = lazy(() =>
@@ -167,31 +169,36 @@ function ViewModeToggle({
   viewMode: ViewMode;
   onViewModeChange: (mode: ViewMode) => void;
 }) {
+  const header = useWorkspacePanelHeader();
+  const controls = (
+    <div className="ml-auto flex items-center gap-0.5">
+      <Button
+        variant={viewMode === "list" ? "secondary" : "ghost"}
+        size="icon-xs"
+        onClick={() => onViewModeChange("list")}
+        aria-label="List view"
+        title="List view"
+        data-testid="view-mode-list"
+      >
+        <ListIcon className="size-3.5" />
+      </Button>
+      <Button
+        variant={viewMode === "graph" ? "secondary" : "ghost"}
+        size="icon-xs"
+        onClick={() => onViewModeChange("graph")}
+        aria-label="Graph view"
+        title="Graph view"
+        data-testid="view-mode-graph"
+      >
+        <NetworkIcon className="size-3.5" />
+      </Button>
+    </div>
+  );
+  if (header) return createPortal(controls, header);
   return (
     <div className="flex h-11 shrink-0 items-center gap-0.5 border-b px-2">
       <h2 className="pl-1 font-medium text-ui">Agents</h2>
-      <div className="ml-auto flex items-center gap-0.5">
-        <Button
-          variant={viewMode === "list" ? "secondary" : "ghost"}
-          size="icon-xs"
-          onClick={() => onViewModeChange("list")}
-          aria-label="List view"
-          title="List view"
-          data-testid="view-mode-list"
-        >
-          <ListIcon className="size-3.5" />
-        </Button>
-        <Button
-          variant={viewMode === "graph" ? "secondary" : "ghost"}
-          size="icon-xs"
-          onClick={() => onViewModeChange("graph")}
-          aria-label="Graph view"
-          title="Graph view"
-          data-testid="view-mode-graph"
-        >
-          <NetworkIcon className="size-3.5" />
-        </Button>
-      </div>
+      {controls}
     </div>
   );
 }

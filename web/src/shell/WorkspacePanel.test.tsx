@@ -311,6 +311,7 @@ function renderWorkspace(
   initialOverrides: {
     conversationId?: string;
     contained?: boolean;
+    toolStripHost?: HTMLElement;
     width?: number;
     keyboardTarget?: boolean;
     rightRailTab?: RightRailTab | null;
@@ -378,6 +379,7 @@ function renderWorkspace(
         <WorkspacePanel
           conversationId={overrides.conversationId ?? "conv_ws"}
           contained={overrides.contained}
+          toolStripHost={overrides.toolStripHost}
           keyboardTarget={overrides.keyboardTarget}
           width={overrides.width ?? 360}
           open={overrides.open}
@@ -2860,7 +2862,7 @@ describe("WorkspacePanel sub-agent tabs", () => {
       openSideChats: ["conv_side"],
       selectedSideChatId: SUBAGENT_TAB,
     });
-    renderWorkspace({
+    const { rerender } = renderWorkspace({
       rightRailTab: "sidechat",
       queryClient: clientWithSubagent(),
       initialPath: "/c/conv_ws?debug=1&file=notes.md",
@@ -2885,6 +2887,15 @@ describe("WorkspacePanel sub-agent tabs", () => {
       "href",
       "/c/conv_child?debug=1&panel=agents",
     );
+    rerender({ toolStripHost: document.createElement("div") });
+    const toolbar = within(rail).getByRole("toolbar", { name: "Workspace tabs" });
+    expect(within(toolbar).getByRole("tab", { name: "Research agent" })).toBeVisible();
+    expect(within(toolbar).getByRole("link", { name: "Open full screen" })).toHaveAttribute(
+      "href",
+      "/c/conv_child?debug=1&panel=agents",
+    );
+    expect(pane).not.toHaveTextContent("Research agent");
+    expect(within(pane).queryByRole("link", { name: "Open full screen" })).toBeNull();
   });
 
   it("leaves a pending native side chat waiting for its own fork", async () => {

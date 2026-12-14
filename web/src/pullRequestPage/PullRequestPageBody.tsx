@@ -4,6 +4,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { ListIcon, RefreshCwIcon } from "lucide-react";
 import { useState } from "react";
+import { createPortal } from "react-dom";
 
 import { Button } from "@/components/ui/button";
 import { usePullRequestInfo, usePullRequestReadPriority } from "@/hooks/usePullRequests";
@@ -13,6 +14,7 @@ import {
   type PullRequestSubtab,
   refreshSessionPullRequests,
 } from "@/shell/PullRequestPanel";
+import { useWorkspacePanelHeader } from "@/shell/WorkspacePanelHeader";
 import { ALL_PULL_REQUESTS_LABEL } from "@/shell/workspaceCommands/model";
 
 import { useStoredPullRequestFallback } from "./useStoredPullRequestFallback";
@@ -43,6 +45,8 @@ export function PullRequestPageBody({
   active,
   onShowAllPullRequests,
 }: PullRequestPageBodyProps) {
+  const headerTarget = useWorkspacePanelHeader();
+  const workspaceHeader = active ? headerTarget : null;
   const queryClient = useQueryClient();
   const info = usePullRequestInfo(conversationId, { poll: active, prUrl });
   usePullRequestReadPriority(conversationId, active ? prUrl : undefined);
@@ -58,8 +62,24 @@ export function PullRequestPageBody({
     }
   };
   const tab = pullRequestPageTab(section);
+  const actions = (
+    <div className="ml-auto flex min-w-0 items-center gap-1">
+      <Button size="sm" variant="ghost" className="min-w-0 shrink" onClick={onShowAllPullRequests}>
+        <ListIcon className="size-3.5" aria-hidden="true" />
+        <span className="truncate">{ALL_PULL_REQUESTS_LABEL}</span>
+      </Button>
+      <Button size="sm" variant="ghost" disabled={refreshing} onClick={refresh}>
+        <RefreshCwIcon
+          className={cn("size-3.5", refreshing && "animate-spin")}
+          aria-hidden="true"
+        />
+        Refresh
+      </Button>
+    </div>
+  );
   return (
     <div className="flex min-h-0 flex-1 flex-col" data-testid="pull-request-page">
+      {workspaceHeader && createPortal(actions, workspaceHeader)}
       <PullRequestPanelDetails
         conversationId={conversationId}
         info={info}
@@ -72,21 +92,7 @@ export function PullRequestPageBody({
         setActiveTab={(next) => {
           if (next !== tab) onSectionChange(next);
         }}
-        refreshButton={
-          <div className="flex items-center gap-1">
-            <Button size="sm" variant="ghost" onClick={onShowAllPullRequests}>
-              <ListIcon className="size-3.5" aria-hidden="true" />
-              {ALL_PULL_REQUESTS_LABEL}
-            </Button>
-            <Button size="sm" variant="ghost" disabled={refreshing} onClick={refresh}>
-              <RefreshCwIcon
-                className={cn("size-3.5", refreshing && "animate-spin")}
-                aria-hidden="true"
-              />
-              Refresh
-            </Button>
-          </div>
-        }
+        refreshButton={workspaceHeader ? undefined : actions}
       />
     </div>
   );
